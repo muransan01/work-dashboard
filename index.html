@@ -1,0 +1,2474 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Work Dashboard · Manpower Management</title>
+
+<!-- ===== AUTH GUARD (maps to public/js/auth.js in Phase 2) ===== -->
+<script>
+  if (!sessionStorage.getItem('wd_role')) { window.location.href = 'login.html'; }
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<!-- ===== MODULAR JAVASCRIPT IMPORTS ===== -->
+<script src="js/utils.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ingest.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: { 950:'#0E1116', 900:'#14171C', 800:'#1C2128', 700:'#262B33', 600:'#3A4150', 400:'#6B7280', 300:'#9AA1AC', 200:'#E4E7EC', 100:'#F0F1F3', 50:'#F7F8FA' },
+          accent: { blue:'#2F5DE0', blueDeep:'#1E40C4', emerald:'#0E9F6E', rose:'#E0445B', gray:'#8A93A3', amber:'#C8861A' }
+        },
+        fontFamily: {
+          display: ['Lexend','sans-serif'],
+          sans: ['Inter','sans-serif'],
+          mono: ['IBM Plex Mono','monospace']
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  html,body{ font-family:'Inter',sans-serif; }
+  .font-display{ font-family:'Lexend',sans-serif; }
+  .font-mono{ font-family:'IBM Plex Mono',monospace; }
+
+  ::-webkit-scrollbar{ width:8px; height:8px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:#D7DAE0; border-radius:8px; }
+  ::-webkit-scrollbar-thumb:hover{ background:#B7BBC4; }
+
+  .fade-in{ animation: fadeIn .22s ease both; }
+  @keyframes fadeIn{ from{ opacity:0; transform:translateY(4px);} to{ opacity:1; transform:translateY(0);} }
+
+  .sidebar-link{ display:flex; align-items:center; gap:.625rem; padding:.55rem .75rem; border-radius:.5rem; font-size:.8125rem; font-weight:500; color:#9AA1AC; transition:background-color .12s ease, color .12s ease; cursor:pointer; position:relative; }
+  .sidebar-link:hover{ background:rgba(255,255,255,0.06); color:#F0F1F3; }
+  .sidebar-link.active{ background:#2F5DE0; color:#fff; }
+  .sidebar-link.disabled-look{ opacity:.55; }
+  .sidebar-link .tag-soon{ margin-left:auto; font-size:9px; letter-spacing:.04em; background:rgba(255,255,255,0.1); color:#9AA1AC; padding:1px 6px; border-radius:999px; }
+
+  .badge{ display:inline-flex; align-items:center; gap:.3rem; border-radius:999px; padding:.2rem .6rem; font-size:11px; font-weight:600; white-space:nowrap; }
+  .badge-dot{ width:6px; height:6px; border-radius:999px; }
+  .badge-emerald{ background:#E7F7F0; color:#0E9F6E; } .badge-emerald .badge-dot{ background:#0E9F6E; }
+  .badge-rose{ background:#FCE9EC; color:#C5293F; } .badge-rose .badge-dot{ background:#E0445B; }
+  .badge-blue{ background:#EAF0FE; color:#2F5DE0; } .badge-blue .badge-dot{ background:#2F5DE0; }
+  .badge-gray{ background:#EFF0F2; color:#6B7280; } .badge-gray .badge-dot{ background:#8A93A3; }
+  .badge-amber{ background:#FBF1DF; color:#C8861A; } .badge-amber .badge-dot{ background:#C8861A; }
+
+  .metric-card{ background:#fff; border:1px solid #E4E7EC; border-radius:.7rem; padding:.85rem 1rem; display:flex; flex-direction:column; gap:.15rem; min-width:0; }
+  .metric-accent{ width:26px; height:26px; border-radius:.45rem; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+  table.smart-table{ width:100%; border-collapse:collapse; font-size:.8125rem; }
+  table.smart-table thead th{ position:sticky; top:0; background:#fff; border-bottom:1px solid #E4E7EC; color:#8A93A3; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; font-weight:600; text-align:left; padding:.55rem .75rem; white-space:nowrap; }
+  table.smart-table tbody td{ padding:.55rem .75rem; border-bottom:1px solid #F0F1F3; color:#1C2128; vertical-align:middle; }
+  table.smart-table tbody tr:hover{ background:#FAFBFC; }
+  table.smart-table tbody tr.clickable-row{ cursor:pointer; }
+  .table-scroll{ border:1px solid #E4E7EC; border-radius:.7rem; overflow:auto; max-height:520px; background:#fff; }
+
+  .btn-detail{ background:#EAF0FE; color:#2F5DE0; font-weight:600; font-size:11.5px; padding:.3rem .65rem; border-radius:.4rem; }
+  .btn-detail:hover{ background:#2F5DE0; color:#fff; }
+  .btn-resign{ background:#FCE9EC; color:#C5293F; font-weight:600; font-size:11.5px; padding:.3rem .65rem; border-radius:.4rem; }
+  .btn-resign:hover{ background:#E0445B; color:#fff; }
+  .btn-ghost-rose{ color:#8A93A3; } .btn-ghost-rose:hover{ color:#E0445B; }
+  .btn-ghost-blue{ color:#8A93A3; } .btn-ghost-blue:hover{ color:#2F5DE0; }
+
+  .input-field, .select-field{ border:1px solid #E4E7EC; border-radius:.5rem; padding:.45rem .7rem; font-size:.8125rem; background:#fff; color:#1C2128; }
+  .input-field:focus, .select-field:focus{ outline:none; border-color:#2F5DE0; }
+
+  .switch{ width:34px; height:19px; border-radius:999px; background:#D7DAE0; position:relative; transition:background .15s ease; flex-shrink:0; cursor:pointer; }
+  .switch::after{ content:''; position:absolute; top:2px; left:2px; width:15px; height:15px; border-radius:999px; background:#fff; transition:transform .15s ease; box-shadow:0 1px 2px rgba(0,0,0,.25); }
+  .switch.on{ background:#0E9F6E; }
+  .switch.on::after{ transform:translateX(15px); }
+
+  .cb-pill{ width:17px; height:17px; border:1.5px solid #C7CBD3; border-radius:.3rem; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; background:#fff; }
+  .cb-pill.checked{ background:#0E9F6E; border-color:#0E9F6E; }
+
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(14,17,22,0.55); display:flex; align-items:center; justify-content:center; z-index:60; padding:1.5rem; }
+  .modal-panel{ background:#fff; border-radius:1rem; width:100%; max-width:780px; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  .modal-panel-wide{ max-width:920px; }
+
+  .dropzone{ border:1.5px dashed #D7DAE0; border-radius:.75rem; padding:1.25rem; text-align:center; background:#FAFBFC; }
+  .coming-soon-box{ border:1.5px dashed #D7DAE0; border-radius:1rem; padding:3rem 2rem; text-align:center; background:#FAFBFC; }
+
+  .tab-btn{ font-size:.8125rem; font-weight:600; padding:.5rem .9rem; border-radius:.5rem .5rem 0 0; color:#8A93A3; border-bottom:2px solid transparent; cursor:pointer; }
+  .tab-btn.active{ color:#14171C; border-color:#14171C; }
+
+  .wiz-step{ display:flex; align-items:center; gap:.5rem; }
+  .wiz-dot{ width:26px; height:26px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:700; background:#EFF0F2; color:#8A93A3; flex-shrink:0; }
+  .wiz-dot.active{ background:#14171C; color:#fff; }
+  .wiz-dot.done{ background:#0E9F6E; color:#fff; }
+  .wiz-label{ font-size:11.5px; font-weight:600; color:#8A93A3; }
+  .wiz-label.active{ color:#14171C; }
+  .wiz-line{ flex:1; height:1px; background:#E4E7EC; min-width:16px; }
+
+  .mode-tile{ border:1.5px solid #E4E7EC; border-radius:.7rem; padding:.85rem; cursor:pointer; transition:border-color .12s ease,background-color .12s ease; }
+  .mode-tile.selected{ border-color:#14171C; background:#F7F8FA; }
+  .mode-tile.selected .mode-title{ color:#14171C; }
+</style>
+</head>
+
+<body class="h-screen w-screen overflow-hidden bg-ink-50 text-ink-900">
+
+<div class="h-full w-full flex">
+
+  <!-- ===== SIDEBAR (maps to public/js/main.js — role-conditional nav) ===== -->
+  <aside class="w-[238px] bg-ink-900 text-white flex flex-col shrink-0">
+    <div class="px-5 pt-5 pb-4 flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-md bg-accent-blue flex items-center justify-center font-display font-bold text-xs">WD</div>
+      <div class="leading-tight">
+        <p class="font-display font-semibold text-[13px]">Work Dashboard</p>
+        <p class="text-[10px] text-ink-300 -mt-0.5">Manpower Management</p>
+      </div>
+    </div>
+
+    <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-2 space-y-0.5"></nav>
+
+    <div class="px-3 py-3 border-t border-white/10">
+      <div class="flex items-center gap-2.5 px-2 mb-2">
+        <div id="userAvatar" class="w-8 h-8 rounded-full bg-ink-700 flex items-center justify-center font-display text-[11px] font-semibold shrink-0"></div>
+        <div class="min-w-0 leading-tight">
+          <p id="userName" class="text-[12.5px] font-medium truncate"></p>
+          <p id="userRoleLabel" class="text-[10.5px] text-ink-300"></p>
+        </div>
+      </div>
+      <button id="logoutBtn" class="w-full text-[12px] font-medium text-ink-300 hover:text-white hover:bg-white/5 rounded-md py-1.5 transition-colors">Keluar dari sesi</button>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <header id="topnav" class="h-[60px] shrink-0 bg-white border-b border-ink-200 flex items-center justify-between px-6"></header>
+    <main id="content" class="flex-1 overflow-y-auto p-6"></main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" class="fixed bottom-6 right-6 z-[80] space-y-2"></div>
+
+<script>
+/* =========================================================================
+   WORK DASHBOARD — INLINE SPA PROTOTYPE (Phase 1)
+   Section banners below indicate where this logic lands in the Phase 2
+   folder structure (work-dashboard/public/js/*.js) once split out.
+   ========================================================================= */
+
+/* ---------- [auth.js] SESSION-EXPIRY GUARD ----------
+   Server-side session is the real source of truth (see express-session in server.js).
+   If any API call comes back 401 (cookie expired / account dihapus Super Admin saat
+   masih login), langsung bersihkan sesi lokal dan kembali ke halaman login —
+   supaya tidak ada state "nyangkut" yang terasa login tapi sebenarnya sudah putus. */
+const _origFetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  const res = await _origFetch(...args);
+  if (res.status === 401 && !String(args[0]).includes('/api/auth/login')) {
+    sessionStorage.clear();
+    window.location.href = 'login.html';
+  }
+  return res;
+};
+
+/* ---------- [auth.js] SESSION ---------- */
+const ROLE = sessionStorage.getItem('wd_role');                 // 'superadmin' | 'admin'
+const USERNAME = sessionStorage.getItem('wd_username') || (ROLE === 'superadmin' ? 'Super Admin' : 'Admin Proyek');
+const USER_ID = sessionStorage.getItem('wd_userid') || null;
+
+/* ---------- [auth.js] SHARED USER DIRECTORY (localStorage — persists across reloads & tabs) ---------- */
+function loadDirectory(){
+  return {
+    superadmin: { username:'superadmin', password:'super123', name:'Super Admin' },
+    admins: STATE.users.filter(u => u.role === 'admin'),
+  };
+}
+function saveDirectoryAdmins(admins){
+  STATE.users = admins;
+}
+/* Always resolve the current session's project access live from the directory,
+   instead of trusting a one-time snapshot taken at login — this is what makes
+   reassignments by Super Admin show up for the Admin without re-logging in. */
+function getAssignedProjects(){
+  if (ROLE === 'superadmin') return 'all';
+  const me = STATE.users.find(a => String(a.id) === String(USER_ID));
+  if (me && Array.isArray(me.projects)) return me.projects;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem('wd_projects') || '[]');
+    return Array.isArray(stored) ? stored : [];
+  } catch (err) {
+    return [];
+  }
+}
+
+/* ---------- [project.js] STATIC SCHEMA (mirrors PRD §4 & §6 exactly) ---------- */
+const COLS_AKTIF = ["NO","NIP","PIC/ADMIN","TANGGAL MASUK","PROJECT","NAMA SESUAI KTP","NOMOR KTP (NIK)","TEMPAT LAHIR","TANGGAL LAHIR","EMAIL","NOMOR TELEPON","ALAMAT SESUAI KTP","STATUS","GENDER","TB/BB","LULUSAN","NOMOR SIM","NOMOR KK","NAMA IBU KANDUNG","PENGALAMAN KERJA","REGIONAL","AREA","JABATAN","NOMOR NPWP","NAMA SESUAI NPWP","BANK","NOMOR REKENING","NAMA SESUAI REKENING","ALAMAT DOMISILI","KOTA DOMISILI","AGAMA","NOMOR BPJSTK","NOMOR BPJS KESEHATAN","PKWT","FOTO DIRI","FOTO KTP","FOTO KK","FOTO SKCK","FOTO SIM","FOTO BUKU TABUNGAN","NAMA TOKO","JENIS","BPJS","ID MIXMOBILE","TEAM LEADER","GRSM"];
+
+const COLS_NONAKTIF = ["NO","NIP","PIC/ADMIN","TANGGAL MASUK","PROJECT","NAMA SESUAI KTP","NOMOR KTP (NIK)","TEMPAT LAHIR","TANGGAL LAHIR","EMAIL","NOMOR TELEPON","ALAMAT SESUAI KTP","STATUS","GENDER","TB/BB","LULUSAN","NOMOR SIM","NOMOR KK","NAMA IBU KANDUNG","PENGALAMAN KERJA","REGIONAL","AREA","JABATAN","NOMOR NPWP","NAMA SESUAI NPWP","BANK","NOMOR REKENING","NAMA SESUAI REKENING","ALAMAT DOMISILI","KOTA DOMISILI","AGAMA","NOMOR BPJSTK","NOMOR BPJS KESEHATAN","PKWT","FOTO KTP","FOTO KK","FOTO SKCK","FOTO SIM","FOTO BUKU TABUNGAN","KELENGKAPAN BERKAS","PENGAJUAN BPJSTK","TANGGAL RESIGN","ALASAN RESIGN","MPP PENGGANTI","ID MIXMOBILE","TEAM LEADER","GRSM"];
+
+const ESSENTIAL_AKTIF = ["NO","PIC/ADMIN","NIP","TANGGAL MASUK","NAMA SESUAI KTP","NOMOR KTP (NIK)","AREA","JABATAN","TEAM LEADER"];
+const ESSENTIAL_NONAKTIF = ["NO","PIC/ADMIN","NIP","TANGGAL MASUK","NAMA SESUAI KTP","NOMOR KTP (NIK)","AREA","JABATAN","TEAM LEADER","TANGGAL RESIGN"];
+
+/* Field groupings for the redesigned detail modal — every column still renders,
+   just organized into readable sections instead of one long flat grid. */
+const DETAIL_GROUPS_AKTIF = [
+  { title:'Identitas Personil', keys:['NIP','NAMA SESUAI KTP','NOMOR KTP (NIK)','TEMPAT LAHIR','TANGGAL LAHIR','GENDER','TB/BB','AGAMA','STATUS'] },
+  { title:'Kontak & Domisili', keys:['EMAIL','NOMOR TELEPON','ALAMAT SESUAI KTP','ALAMAT DOMISILI','KOTA DOMISILI','NOMOR KK','NAMA IBU KANDUNG'] },
+  { title:'Penempatan & Pekerjaan', keys:['PROJECT','REGIONAL','AREA','JABATAN','TEAM LEADER','PIC/ADMIN','NAMA TOKO','JENIS','GRSM','TANGGAL MASUK','PKWT','LULUSAN','PENGALAMAN KERJA'] },
+  { title:'Legalitas & BPJS', keys:['NOMOR SIM','NOMOR NPWP','NAMA SESUAI NPWP','NOMOR BPJSTK','NOMOR BPJS KESEHATAN','BPJS'] },
+  { title:'Rekening Bank', keys:['BANK','NOMOR REKENING','NAMA SESUAI REKENING'] },
+  { title:'Berkas & Dokumentasi', keys:['FOTO DIRI','FOTO KTP','FOTO KK','FOTO SKCK','FOTO SIM','FOTO BUKU TABUNGAN'] },
+  { title:'Sistem', keys:['NO','ID MIXMOBILE'] },
+];
+const DETAIL_GROUPS_NONAKTIF = [
+  { title:'Identitas Personil', keys:['NIP','NAMA SESUAI KTP','NOMOR KTP (NIK)','TEMPAT LAHIR','TANGGAL LAHIR','GENDER','TB/BB','AGAMA','STATUS'] },
+  { title:'Kontak & Domisili', keys:['EMAIL','NOMOR TELEPON','ALAMAT SESUAI KTP','ALAMAT DOMISILI','KOTA DOMISILI','NOMOR KK','NAMA IBU KANDUNG'] },
+  { title:'Penempatan & Pekerjaan', keys:['PROJECT','REGIONAL','AREA','JABATAN','TEAM LEADER','PIC/ADMIN','GRSM','TANGGAL MASUK','PKWT','LULUSAN','PENGALAMAN KERJA'] },
+  { title:'Status Resign', keys:['TANGGAL RESIGN','ALASAN RESIGN','MPP PENGGANTI','KELENGKAPAN BERKAS','PENGAJUAN BPJSTK'] },
+  { title:'Legalitas & BPJS', keys:['NOMOR SIM','NOMOR NPWP','NAMA SESUAI NPWP','NOMOR BPJSTK','NOMOR BPJS KESEHATAN'] },
+  { title:'Rekening Bank', keys:['BANK','NOMOR REKENING','NAMA SESUAI REKENING'] },
+  { title:'Berkas & Dokumentasi', keys:['FOTO KTP','FOTO KK','FOTO SKCK','FOTO SIM','FOTO BUKU TABUNGAN'] },
+  { title:'Sistem', keys:['NO','ID MIXMOBILE'] },
+];
+
+const ALLOC_TEMPLATE_HEADERS = ["PROJECT","REGIONAL","AREA","JABATAN","TARGET_PLAN"];
+const ADDITIONAL_MENUS = [
+  { key:'report', label:'Report' },
+  { key:'bpjs', label:'BPJS' },
+  { key:'pettyCash', label:'Petty Cash' },
+  { key:'insentif', label:'Insentif' },
+];
+const MONTHS_ID = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+/* ---------- [project.js] MOCK DATA GENERATION (in-memory only) ---------- */
+const PROJECTS = ['Kispray','Bumboe','SPMG Nasional','Stockist Cino'];
+const PROJECT_CODE = { 'Kispray':'KIS', 'Bumboe':'BMB', 'SPMG Nasional':'SPM', 'Stockist Cino':'STC' };
+const PROJECT_CLIENT = { 'Kispray':'PT Wings Surya', 'Bumboe':'PT Boga Group Indonesia', 'SPMG Nasional':'PT Sinar Pangan Makmur', 'Stockist Cino':'PT Cino Retail Indonesia' };
+const PROJECT_AREAS = {
+  'Kispray': ['Jakarta Pusat','Bandung','Surabaya'],
+  'Bumboe': ['Jakarta Selatan','Semarang','Medan'],
+  'SPMG Nasional': ['Jakarta Barat','Makassar','Yogyakarta'],
+  'Stockist Cino': ['Denpasar','Surabaya','Bandung'],
+};
+const AREA_REGIONAL = { 'Jakarta Pusat':'DKI Jakarta','Jakarta Selatan':'DKI Jakarta','Jakarta Barat':'DKI Jakarta','Bandung':'Jawa Barat','Surabaya':'Jawa Timur','Semarang':'Jawa Tengah','Medan':'Sumatera Utara','Makassar':'Sulawesi Selatan','Yogyakarta':'DI Yogyakarta','Denpasar':'Bali' };
+const AREA_CODE = { 'Jakarta Pusat':'JKP','Jakarta Selatan':'JKS','Jakarta Barat':'JKB','Bandung':'BDG','Surabaya':'SBY','Semarang':'SMG','Medan':'MDN','Makassar':'MKS','Yogyakarta':'YGY','Denpasar':'DPS' };
+const JABATAN_POOL = ['Sales Promotion Girl (SPG)','Sales Promotion Boy (SPB)','Merchandiser'];
+const JABATAN_CODE = { 'Sales Promotion Girl (SPG)':'SPG','Sales Promotion Boy (SPB)':'SPB','Merchandiser':'MD' };
+const PIC_POOL = ['Rahmat Hidayat','Sandra Dewi','Bambang Prakoso','Citra Ayuningtyas'];
+const TL_POOL = ['Hendi Kurniawan','Lina Marlina','Oka Pratama','Vina Oktaviani','Rizky Ramadhan'];
+const BANK_POOL = ['BCA','BRI','Mandiri','BNI'];
+const RELIGION_POOL = ['Islam','Kristen Protestan','Katolik','Hindu'];
+const EDU_POOL = ['SMA/SMK','D3','S1'];
+const NAMES_F = ['Siti Aminah','Dewi Lestari','Putri Ayu Anggraini','Rina Wulandari','Sri Mulyani','Indah Permatasari','Yuni Astuti','Fitri Handayani','Nurul Hidayah','Maya Sari','Diah Kusuma Wardani','Anisa Rahmawati','Eka Pratiwi'];
+const NAMES_M = ['Ahmad Fauzi','Budi Santoso','Andi Saputra','Eko Prasetyo','Hendra Gunawan','Rudi Hartono','Agus Setiawan','Dedi Kurniawan','Bayu Aji Pranoto','Fajar Nugroho','Yusuf Maulana','Irfan Hakim','Teguh Wibowo'];
+const CONTRACT_PERIODS = ['1 Bulan','2 Bulan','3 Bulan'];
+
+let seed = 42;
+function rnd(){ seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+function pick(arr){ return arr[Math.floor(rnd() * arr.length)]; }
+function randInt(min, max){ return Math.floor(rnd() * (max - min + 1)) + min; }
+function pad(n, len){ return String(n).padStart(len, '0'); }
+function randomNIK(){ return '32' + pad(randInt(1,99),2) + pad(randInt(1,99),2) + pad(randInt(1,31),2) + pad(randInt(1,12),2) + pad(randInt(70,2002).toString().slice(-2),2) + pad(randInt(1,9999),4); }
+function randomPhone(){ return '08' + pad(randInt(1,99),2) + pad(randInt(1,9999999),7); }
+function randomDateObj(yearBack=2){ const d = new Date(); d.setDate(d.getDate() - randInt(0, 365*yearBack)); return d; }
+function fmtDate(d){ return d.toLocaleDateString('id-ID',{ day:'2-digit', month:'short', year:'numeric' }); }
+function birthDate(){ const d = new Date(); d.setFullYear(d.getFullYear() - randInt(20,42)); d.setDate(randInt(1,28)); return d.toLocaleDateString('id-ID',{ day:'2-digit', month:'short', year:'numeric' }); }
+function slug(s){ return s.toLowerCase().replace(/[^a-z\s]/g,'').trim().replace(/\s+/g,'.'); }
+function buildGRSM(project, area, jabatan){
+  const pc = PROJECT_CODE[project] || project.slice(0,3).toUpperCase();
+  const ac = AREA_CODE[area] || area.slice(0,3).toUpperCase();
+  const jc = JABATAN_CODE[jabatan] || jabatan.slice(0,2).toUpperCase();
+  return `${pc}-${ac}-${jc}`;
+}
+
+/* ---------- [project.js] APP DATA PERSISTENCE (database-backed via /api/projects/:id) ---------- */
+
+async function initApp(){
+  const serverProjects = await fetchProjectsFromServer();
+  if (serverProjects.length) {
+    const serverNames = serverProjects.map(p => p.name);
+    STATE.allProjects = serverNames;
+    STATE.projectMeta = Object.fromEntries(
+      serverProjects.map(p => [p.name, {
+        client: p.client || '-',
+        regional: p.regional || '-',
+        contractPeriod: p.contract_period || '3 Bulan',
+        mode: p.mode || 'ongoing',
+        createdAt: p.created_label || 'Inisialisasi Awal'
+      }])
+    );
+    STATE.featureFlags = Object.fromEntries(
+      serverProjects.map(p => [p.name, {
+        report: Boolean(p.report_enabled),
+        bpjs: Boolean(p.bpjs_enabled),
+        pettyCash: Boolean(p.petty_cash_enabled),
+        insentif: Boolean(p.insentif_enabled)
+      }])
+    );
+    STATE.projectNameToId = Object.fromEntries(serverProjects.map(p => [p.name, p.id]));
+    if (!STATE.allProjects.includes(STATE.activeProject)) STATE.activeProject = STATE.allProjects[0] || STATE.activeProject;
+  }
+
+  await refreshUsers();
+
+  const visible = visibleProjects();
+  if (visible.length && !visible.includes(STATE.activeProject)) STATE.activeProject = visible[0];
+
+  if (ROLE === 'superadmin') {
+    // Super Admin's Global Overview & List Projects need every project's data at once,
+    // not just the active one — see loadAllProjectsData().
+    await loadAllProjectsData();
+  } else if (visible.length) {
+    await loadActiveProjectData();
+  }
+
+  render();
+}
+
+const STATE = {
+  role: ROLE, username: USERNAME, userId: USER_ID,
+  allProjects: [],
+  projects: [],                        // recomputed every render(): projects visible to current session
+  activeProject: '',
+  projectMeta: {},
+  featureFlags: {},
+  projectNameToId: {},                 // project name -> DB id, filled once /api/projects responds
+  users: [],
+
+  // Data below is populated live from the database via loadActiveProjectData().
+  // Starts empty so nothing is shown until the real data has loaded.
+  db: { aktif: [], nonaktif: [] },
+  fulfillment: [],
+  pkwt: [],
+  employeeIdByNip: {},                 // nip -> employees.id, needed for PUT/DELETE calls
+  fulfillmentIdByKey: {},              // "area||jabatan" -> fulfillment_plans.id
+
+  dbTab: 'aktif',
+  dbFilters: { q:'', pic:'all', area:'all', tl:'all' },
+  fulfillHideFull: false,
+  pkwtFilters: { periode:'all', q:'', pic:'all', area:'all', status:'all' },
+  closingPeriod: 'Juni 2026',
+  closingLocks: {},
+
+  // Filter periode untuk chart "Tren Rekrutmen vs Resign" (dipakai bersama oleh
+  // SA Overview, Admin Personal, dan Admin Project). Default 'last6' supaya
+  // tampilan awal identik dengan behavior sebelumnya (6 bulan terakhir).
+  chartPeriod: { mode: 'last6', from: '', to: '' },
+
+  currentView: ROLE === 'superadmin' ? 'sa-overview' : 'admin-personal',
+  modal: { open:false, title:'', rows:[] },
+  editingUserId: null,
+  userFormProjects: [],
+  _userFormFor: 'new',
+
+  wizard: { open:false, step:1, name:'', client:'', period:'3 Bulan', periodCustom:'', mode:'new',
+    flags:{ report:false, bpjs:false, pettyCash:false, insentif:false },
+    allocRows:[], allocFileName:'', aktifFile:{ name:'', rows:[] }, nonaktifFile:{ name:'', rows:[] } },
+  projAllocModal: { open:false, project:null },
+  resignModal: { open:false, nip:null },
+};
+async function fetchUsersFromServer(){
+  try {
+    const res = await fetch('/api/users');
+    if (!res.ok) throw new Error('Gagal mendapatkan data user');
+    const data = await res.json();
+    return data.users || [];
+  } catch (err) {
+    console.error(err);
+    return [];
+  }
+}
+
+async function refreshUsers(){
+  const users = await fetchUsersFromServer();
+  STATE.users = users;
+}
+
+async function fetchProjectsFromServer(){
+  try {
+    const res = await fetch('/api/projects');
+    if (!res.ok) throw new Error('Gagal mendapatkan daftar proyek');
+    const data = await res.json();
+    return data.projects || [];
+  } catch (err) {
+    console.error(err);
+    return [];
+  }
+}
+
+async function createProjectOnServer(payload){
+  const res = await fetch('/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Gagal menyimpan proyek');
+  }
+  return res.json();
+}
+
+async function deleteProjectOnServer(projectId){
+  const res = await fetch(`/api/projects/${projectId}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Gagal menghapus proyek');
+  }
+  return res.json();
+}
+
+async function saveUserToServer(payload, userId){
+  const url = userId ? `/api/users/${userId}` : '/api/users';
+  const method = userId ? 'PUT' : 'POST';
+  const res = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Gagal menyimpan user');
+  }
+  return res.json();
+}
+
+async function deleteUserFromServer(userId){
+  const res = await fetch(`/api/users/${userId}`, { method:'DELETE' });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Gagal menghapus user');
+  }
+  return res.json();
+}
+
+/* =========================================================================
+   [project.js] DATABASE INTEGRATION
+   Maps between the DB's snake_case employee columns and the UPPERCASE
+   column names the UI/render layer uses (COLS_AKTIF / COLS_NONAKTIF),
+   and wires every mutation (edit, resign, delete, fulfillment, closing,
+   PKWT) straight to the MySQL-backed API so changes always persist.
+   ========================================================================= */
+
+// UI column (UPPERCASE) -> DB column (snake_case). Mirrors EMPLOYEE_FIELD_MAP in uploadController.js.
+const UI_TO_DB_FIELD = {
+  'TANGGAL MASUK': 'tanggal_masuk', 'NAMA SESUAI KTP': 'nama_ktp', 'NOMOR KTP (NIK)': 'nik',
+  'TEMPAT LAHIR': 'tempat_lahir', 'TANGGAL LAHIR': 'tanggal_lahir', 'EMAIL': 'email',
+  'NOMOR TELEPON': 'nomor_telepon', 'ALAMAT SESUAI KTP': 'alamat_ktp', 'ALAMAT DOMISILI': 'alamat_domisili',
+  'KOTA DOMISILI': 'kota_domisili', 'GENDER': 'gender', 'TB/BB': 'tb_bb', 'LULUSAN': 'lulusan',
+  'NOMOR SIM': 'nomor_sim', 'NOMOR KK': 'nomor_kk', 'NAMA IBU KANDUNG': 'nama_ibu_kandung',
+  'PENGALAMAN KERJA': 'pengalaman_kerja', 'REGIONAL': 'regional', 'AREA': 'area', 'JABATAN': 'jabatan',
+  'NOMOR NPWP': 'nomor_npwp', 'NAMA SESUAI NPWP': 'nama_npwp', 'BANK': 'bank', 'NOMOR REKENING': 'nomor_rekening',
+  'NAMA SESUAI REKENING': 'nama_rekening', 'AGAMA': 'agama', 'NOMOR BPJSTK': 'nomor_bpjstk',
+  'NOMOR BPJS KESEHATAN': 'nomor_bpjs_kesehatan', 'PKWT': 'pkwt', 'FOTO DIRI': 'foto_diri', 'FOTO KTP': 'foto_ktp',
+  'FOTO KK': 'foto_kk', 'FOTO SKCK': 'foto_skck', 'FOTO SIM': 'foto_sim', 'FOTO BUKU TABUNGAN': 'foto_buku_tabungan',
+  'NAMA TOKO': 'nama_toko', 'JENIS': 'jenis', 'BPJS': 'bpjs', 'ID MIXMOBILE': 'id_mixmobile',
+  'TEAM LEADER': 'team_leader', 'GRSM': 'grsm', 'KELENGKAPAN BERKAS': 'kelengkapan_berkas',
+  'PENGAJUAN BPJSTK': 'pengajuan_bpjstk', 'TANGGAL RESIGN': 'tanggal_resign', 'ALASAN RESIGN': 'alasan_resign',
+  'MPP PENGGANTI': 'mpp_pengganti',
+};
+const DB_TO_UI_FIELD = Object.fromEntries(Object.entries(UI_TO_DB_FIELD).map(([ui, db]) => [db, ui]));
+
+// Converts one `employees` table row (snake_case) into the UPPERCASE shape the views expect.
+function mapEmployeeRowToUI(row, project){
+  const out = { _id: row.id, NO: row.no_urut || 0, NIP: row.nip, PROJECT: project, 'PIC/ADMIN': row.pic_admin || '-' };
+  out['STATUS'] = row.status_keaktifan === 'aktif' ? 'Aktif' : 'Non-Aktif';
+  Object.entries(DB_TO_UI_FIELD).forEach(([dbCol, uiCol]) => { out[uiCol] = row[dbCol] != null ? row[dbCol] : '-'; });
+  out._masukDate = row.tanggal_masuk ? new Date(row.tanggal_masuk) : null;
+  out._resignDate = row.tanggal_resign ? new Date(row.tanggal_resign) : null;
+  return out;
+}
+
+// Fetches full project detail (employees, fulfillment, closing locks) from MySQL
+// and repopulates STATE.db / STATE.fulfillment / STATE.closingLocks for the active project.
+async function fetchProjectFullDetail(projectId){
+  const res = await fetch(`/api/projects/${projectId}`);
+  if (!res.ok) throw new Error('Gagal memuat detail proyek dari database.');
+  return res.json();
+}
+
+// Applies one project's fetched detail (employees/fulfillment/closing locks) onto STATE,
+// replacing only that project's slice so data for other projects stays intact.
+function applyProjectDetailToState(projectName, detail){
+  const aktifUi = (detail.aktif || []).map(row => mapEmployeeRowToUI(row, projectName));
+  const nonaktifUi = (detail.nonaktif || []).map(row => mapEmployeeRowToUI(row, projectName));
+
+  STATE.db.aktif = STATE.db.aktif.filter(e => e.PROJECT !== projectName).concat(aktifUi);
+  STATE.db.nonaktif = STATE.db.nonaktif.filter(e => e.PROJECT !== projectName).concat(nonaktifUi);
+
+  STATE.employeeIdByNip = STATE.employeeIdByNip || {};
+  [...(detail.aktif || []), ...(detail.nonaktif || [])].forEach(row => { STATE.employeeIdByNip[row.nip] = row.id; });
+
+  const fulfillmentUi = (detail.fulfillment || []).map(row => ({
+    _id: row.id, grsm: row.grsm, project: projectName, regional: row.regional || '-',
+    pic: row.pic || '-', jabatan: row.jabatan, area: row.area, plan: Number(row.plan_count) || 0,
+  }));
+  STATE.fulfillment = STATE.fulfillment.filter(r => r.project !== projectName).concat(fulfillmentUi);
+  STATE.fulfillmentIdByKey = STATE.fulfillmentIdByKey || {};
+  fulfillmentUi.forEach(r => { STATE.fulfillmentIdByKey[`${projectName}||${r.area}||${r.jabatan}`] = r._id; });
+
+  // PKWT rows are derived from active employees (one row per aktif personil),
+  // with the "sudah" flag read from the pkwt_returns table keyed by (nip, periode).
+  const pkwtStatusByKey = {};
+  (detail.pkwt || []).forEach(row => { pkwtStatusByKey[`${row.nip}||${row.periode}`] = Boolean(row.sudah_dikembalikan); });
+  const pkwtUi = aktifUi.map((e, idx) => ({
+    no: idx + 1, nip: e.NIP, nama: e['NAMA SESUAI KTP'], jabatan: e.JABATAN, area: e.AREA,
+    pic: e['PIC/ADMIN'], project: projectName, tglMasuk: e['TANGGAL MASUK'], periode: e.PKWT,
+    sudah: pkwtStatusByKey[`${e.NIP}||${e.PKWT}`] || false, employeeId: e._id,
+  }));
+  STATE.pkwt = STATE.pkwt.filter(r => r.project !== projectName).concat(pkwtUi);
+
+  (detail.closingLocks || []).forEach(row => {
+    STATE.closingLocks[`${projectName}|${row.period_label}|${row.lock_key}`] = row.is_locked === 1;
+  });
+}
+
+async function loadActiveProjectData(){
+  const projectName = STATE.activeProject;
+  const projectId = STATE.projectNameToId[projectName];
+  if (!projectId) {
+    STATE.db = { aktif: [], nonaktif: [] };
+    STATE.fulfillment = [];
+    STATE.pkwt = [];
+    STATE.closingLocks = {};
+    STATE.employeeIdByNip = {};
+    STATE.fulfillmentIdByKey = {};
+    return;
+  }
+
+  try {
+    const detail = await fetchProjectFullDetail(projectId);
+    applyProjectDetailToState(projectName, detail);
+  } catch (err) {
+    console.error('loadActiveProjectData error', err);
+    showToast('Gagal memuat data proyek dari database.', 'warn');
+  }
+}
+
+// Super Admin's Global Overview / List Projects aggregate ALL projects at once
+// (not just the active one), so fetch every project's detail in parallel.
+async function loadAllProjectsData(){
+  const names = STATE.allProjects.filter(n => STATE.projectNameToId[n]);
+  try {
+    await Promise.all(names.map(async (projectName) => {
+      const projectId = STATE.projectNameToId[projectName];
+      const detail = await fetchProjectFullDetail(projectId);
+      applyProjectDetailToState(projectName, detail);
+    }));
+  } catch (err) {
+    console.error('loadAllProjectsData error', err);
+    showToast('Gagal memuat sebagian data proyek dari database.', 'warn');
+  }
+}
+
+// ---- Employee CRUD (persists to MySQL `employees` table) ----
+async function updateEmployeeOnServer(employeeId, payload){
+  const res = await fetch(`/api/employees/${employeeId}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memperbarui personil'); }
+  return res.json();
+}
+async function resignEmployeeOnServer(employeeId, payload){
+  const res = await fetch(`/api/employees/${employeeId}/resign`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memproses resign'); }
+  return res.json();
+}
+async function deleteEmployeeOnServer(employeeId){
+  const res = await fetch(`/api/employees/${employeeId}`, { method: 'DELETE' });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal menghapus personil'); }
+  return res.json();
+}
+async function togglePkwtReturnOnServer(employeeId, periode, sudah){
+  const res = await fetch(`/api/employees/${employeeId}/pkwt`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ periode, sudah_dikembalikan: sudah }),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memperbarui status PKWT'); }
+  return res.json();
+}
+
+// ---- Project metadata + feature flags (persists to MySQL `projects` table) ----
+async function updateProjectOnServer(projectId, payload){
+  const res = await fetch(`/api/projects/${projectId}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memperbarui proyek'); }
+  return res.json();
+}
+
+// ---- Fulfillment plan CRUD (persists to MySQL `fulfillment_plans` table) ----
+async function addFulfillmentOnServer(projectId, payload){
+  const res = await fetch(`/api/projects/${projectId}/fulfillment`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal menambahkan fulfillment'); }
+  return res.json();
+}
+async function updateFulfillmentOnServer(fulfillmentId, payload){
+  const res = await fetch(`/api/projects/fulfillment/${fulfillmentId}`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memperbarui fulfillment'); }
+  return res.json();
+}
+async function deleteFulfillmentOnServer(fulfillmentId){
+  const res = await fetch(`/api/projects/fulfillment/${fulfillmentId}`, { method: 'DELETE' });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal menghapus fulfillment'); }
+  return res.json();
+}
+
+// ---- Closing lock toggle (persists to MySQL `closing_locks` table) ----
+async function toggleClosingLockOnServer(projectId, periodLabel, lockKey, isLocked){
+  const res = await fetch(`/api/projects/${projectId}/closing`, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ period_label: periodLabel, lock_key: lockKey, is_locked: isLocked }),
+  });
+  if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message || 'Gagal memperbarui status closing'); }
+  return res.json();
+}
+
+/* ---------- [main.js] SMALL UI HELPERS ---------- */
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function svgIcon(path, size=16){ return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`; }
+const ICONS = {
+  overview: svgIcon('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>'),
+  init: svgIcon('<path d="M12 5v14M5 12h14"/>'),
+  alloc: svgIcon('<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>'),
+  users: svgIcon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  ingest: svgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>'),
+  database: svgIcon('<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>'),
+  fulfillment: svgIcon('<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>'),
+  pkwt: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15l2 2 4-4"/>'),
+  closing: svgIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'),
+  soon: svgIcon('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+  detail: svgIcon('<circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>'),
+  download: svgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><path d="M12 15V3"/>'),
+  upload: svgIcon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><path d="M12 3v12"/>'),
+  trash: svgIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>'),
+  edit: svgIcon('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>', 14),
+  personal: svgIcon('<circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/>'),
+  layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>'),
+  arrowRight: svgIcon('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>', 13),
+};
+
+function metricCard(label, value, sub, color){
+  const tint = { blue:['#EAF0FE','#2F5DE0'], emerald:['#E7F7F0','#0E9F6E'], rose:['#FCE9EC','#E0445B'], gray:['#EFF0F2','#6B7280'] }[color] || ['#EFF0F2','#6B7280'];
+  return `
+  <div class="metric-card">
+    <div class="flex items-center justify-between">
+      <p class="text-[11px] font-medium text-ink-400 uppercase tracking-wide">${label}</p>
+      <div class="metric-accent" style="background:${tint[0]};color:${tint[1]}">
+        <div class="badge-dot" style="width:8px;height:8px;border-radius:999px;background:${tint[1]}"></div>
+      </div>
+    </div>
+    <p class="font-display text-2xl font-semibold text-ink-900 leading-none mt-0.5">${value}</p>
+    ${sub ? `<p class="text-[11px] text-ink-400">${sub}</p>` : ''}
+  </div>`;
+}
+function badge(text, variant){ return `<span class="badge badge-${variant}"><span class="badge-dot"></span>${escapeHtml(text)}</span>`; }
+function emptyRow(colspan, text){ return `<tr><td colspan="${colspan}" class="text-center text-ink-400 text-sm py-10">${text}</td></tr>`; }
+function emptyRowDiv(text){ return `<div class="text-center text-ink-400 text-sm py-10 border border-dashed border-ink-200 rounded-xl">${text}</div>`; }
+
+function showToast(msg, tone='default'){
+  const root = document.getElementById('toastRoot');
+  const el = document.createElement('div');
+  const toneClass = tone === 'success' ? 'border-l-4 border-l-accent-emerald' : tone === 'warn' ? 'border-l-4 border-l-accent-rose' : 'border-l-4 border-l-accent-blue';
+  el.className = `fade-in bg-ink-900 text-white text-[13px] rounded-lg shadow-lg px-4 py-3 max-w-xs ${toneClass}`;
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2600);
+}
+
+/* ---------- [project.js] EXCEL TEMPLATE GENERATION (SheetJS, client-side) ---------- */
+function downloadTemplate(headers, filename){
+  const ws = XLSX.utils.aoa_to_sheet([headers]);
+  ws['!cols'] = headers.map(() => ({ wch: 20 }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Template');
+  XLSX.writeFile(wb, filename);
+  showToast(`${filename} berhasil diunduh`, 'success');
+}
+
+/* ---------- [ingest.js] EXCEL PARSING (SheetJS, client-side) ---------- */
+function getCI(row, key){
+  const target = key.replace(/\s+/g,'').toLowerCase();
+  const found = Object.keys(row).find(k => k.replace(/\s+/g,'').toLowerCase() === target);
+  return found ? row[found] : undefined;
+}
+function parseWorkbookFile(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const wb = XLSX.read(e.target.result, { type:'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval:'' });
+        resolve(rows);
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+async function uploadTemplateFile(file){
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await fetch('/api/projects/upload-template?commit=true', { method:'POST', body: formData });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || 'Gagal mengunggah file ke server.');
+  }
+  return res.json();
+}
+
+/* =========================================================================
+   RENDER LAYER
+   ========================================================================= */
+function visibleProjects(){
+  if (STATE.role === 'superadmin') return STATE.allProjects;
+  const assigned = getAssignedProjects();
+  return STATE.allProjects.filter(p => Array.isArray(assigned) && assigned.includes(p));
+}
+function render(){
+  STATE.projects = visibleProjects();
+  if (!STATE.projects.includes(STATE.activeProject)) STATE.activeProject = STATE.projects[0];
+  renderSidebar();
+  renderTopnav();
+  renderContent();
+  renderOverlay();
+  /* app_state is no longer used; all data persists in DB tables */
+}
+
+/* ---------- SIDEBAR ---------- */
+function renderSidebar(){
+  document.getElementById('userAvatar').textContent = STATE.username.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  document.getElementById('userName').textContent = STATE.username;
+  document.getElementById('userRoleLabel').textContent = STATE.role === 'superadmin' ? 'Super Admin' : 'Admin / User Proyek';
+
+  let items = [];
+  if (STATE.role === 'superadmin') {
+    items = [
+      { view:'sa-overview', icon:ICONS.overview, label:'Global Overview' },
+      { view:'sa-projects', icon:ICONS.layers, label:'List Projects' },
+      { view:'sa-users', icon:ICONS.users, label:'Akun & Penugasan' },
+    ];
+  } else {
+    items = [
+      { view:'admin-personal', icon:ICONS.personal, label:'Personal Overview' },
+      { view:'admin-project', icon:ICONS.overview, label:'Project Overview' },
+      { view:'admin-database', icon:ICONS.database, label:'Database' },
+      { view:'admin-fulfillment', icon:ICONS.fulfillment, label:'Fulfillment' },
+      { view:'admin-pkwt', icon:ICONS.pkwt, label:'PKWT' },
+      { view:'admin-closing', icon:ICONS.closing, label:'Closing' },
+    ];
+  }
+
+  let html = items.map(it => `
+    <div class="sidebar-link ${STATE.currentView === it.view ? 'active' : ''}" data-nav="${it.view}">
+      ${it.icon}<span>${it.label}</span>
+    </div>`).join('');
+
+  if (STATE.role === 'admin') {
+    html += `<p class="px-3 pt-4 pb-1 text-[10px] uppercase tracking-wider text-ink-400 font-semibold">Menu Tambahan</p>`;
+    html += ADDITIONAL_MENUS.map(m => {
+      const view = `soon-${m.key}`;
+      return `<div class="sidebar-link disabled-look ${STATE.currentView === view ? 'active' : ''}" data-nav="${view}">
+        ${ICONS.soon}<span>${m.label}</span><span class="tag-soon">Soon</span>
+      </div>`;
+    }).join('');
+  }
+
+  const nav = document.getElementById('sidebar-nav');
+  nav.innerHTML = html;
+  nav.querySelectorAll('[data-nav]').forEach(el => el.addEventListener('click', () => {
+    const view = el.dataset.nav;
+    if (!view) return;
+    STATE.currentView = view;
+    render();
+  }));
+
+  document.getElementById('logoutBtn').onclick = async () => {
+    try { await fetch('/api/auth/logout', { method: 'POST' }); } catch (e) {}
+    sessionStorage.removeItem('wd_role'); sessionStorage.removeItem('wd_username');
+    sessionStorage.removeItem('wd_projects'); sessionStorage.removeItem('wd_userid');
+    window.location.href = 'login.html';
+  };
+}
+
+/* ---------- TOPNAV ---------- */
+const VIEW_TITLES = {
+  'sa-overview':['Global Overview','Ringkasan agregat seluruh proyek dan personil'],
+  'sa-projects':['List Projects','Seluruh proyek terdaftar — inisialisasi, alokasi, dan database awal dalam satu alur'],
+  'sa-users':['Akun & Penugasan','Buat akun Admin lengkap dengan kredensial dan petakan proyek yang dikelola'],
+  'admin-personal':['Personal Overview','Ringkasan seluruh proyek yang Anda kelola'],
+  'admin-project':['Project Overview','Ringkasan untuk proyek yang sedang dipilih'],
+  'admin-database':['Database','Master data personil pada proyek aktif'],
+  'admin-fulfillment':['Fulfillment','Perbandingan alokasi (Plan) dan realisasi (Actual)'],
+  'admin-pkwt':['PKWT','Monitoring status pengembalian dokumen kontrak'],
+  'admin-closing':['Closing','Rekap & proteksi absensi bulanan'],
+};
+function renderTopnav(){
+  const nav = document.getElementById('topnav');
+  let title = VIEW_TITLES[STATE.currentView];
+  if (!title) {
+    const menu = ADDITIONAL_MENUS.find(m => `soon-${m.key}` === STATE.currentView);
+    title = [menu ? menu.label : '', 'Modul tambahan — aktivasi & pengembangan penuh pada Fase 2'];
+  }
+
+  let selectorHtml = '';
+  if (STATE.role === 'admin') {
+    selectorHtml = STATE.projects.length ? `
+      <div class="flex items-center gap-2">
+        <span class="badge badge-blue"><span>Proyek Aktif</span></span>
+        <select id="projectSelector" class="select-field font-medium text-ink-900">
+          ${STATE.projects.map(p => `<option value="${escapeHtml(p)}" ${p===STATE.activeProject?'selected':''}>${escapeHtml(p)}</option>`).join('')}
+        </select>
+      </div>` : `<span class="badge badge-rose">Belum ada proyek ditugaskan</span>`;
+  }
+
+  nav.innerHTML = `
+    <div>
+      <h1 class="font-display text-[15px] font-semibold text-ink-900">${title[0]}</h1>
+      <p class="text-[11.5px] text-ink-400">${title[1]}</p>
+    </div>
+    <div class="flex items-center gap-3">${selectorHtml}</div>
+  `;
+
+  const sel = document.getElementById('projectSelector');
+  if (sel) sel.addEventListener('change', async (e) => {
+    STATE.activeProject = e.target.value;
+    await loadActiveProjectData();
+    render();
+  });
+}
+
+/* ---------- CONTENT DISPATCH ---------- */
+function renderContent(){
+  const el = document.getElementById('content');
+  let html = '';
+  if (STATE.role === 'superadmin') {
+    const saViews = {
+      'sa-overview': viewSAOverview,
+      'sa-projects': viewSAProjects,
+      'sa-users': viewSAUsers,
+    };
+    const viewFn = saViews[STATE.currentView] || viewSAOverview;
+    html = viewFn();
+  } else {
+    if (!STATE.projects.length && STATE.currentView !== 'admin-personal') {
+      html = `<div class="coming-soon-box max-w-xl mx-auto mt-10">
+        <p class="font-display font-semibold text-base text-ink-900">Belum ada proyek yang ditugaskan</p>
+        <p class="text-[12.5px] text-ink-400 mt-2">Hubungi Super Admin untuk mendapatkan akses ke salah satu proyek.</p>
+      </div>`;
+    } else {
+      switch (STATE.currentView) {
+        case 'admin-personal': html = viewAdminPersonal(); break;
+        case 'admin-project': html = viewAdminProject(); break;
+        case 'admin-database': html = viewDatabase(); break;
+        case 'admin-fulfillment': html = viewFulfillment(); break;
+        case 'admin-pkwt': html = viewPKWT(); break;
+        case 'admin-closing': html = viewClosing(); break;
+        default:
+          const menu = ADDITIONAL_MENUS.find(m => `soon-${m.key}` === STATE.currentView);
+          html = viewComingSoon(menu);
+      }
+    }
+  }
+  el.innerHTML = `<div class="fade-in">${html}</div>`;
+  bindCurrentViewEvents();
+}
+
+/* =========================================================================
+   ANALYTICS HELPERS (trend / turnover — used by SA Overview + Admin views)
+   ========================================================================= */
+function lastNMonthKeys(n){
+  const out = [];
+  const now = new Date();
+  for (let i = n-1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push(`${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`);
+  }
+  return out;
+}
+function monthKeyOf(d){ return d ? `${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}` : null; }
+function buildTrendData(aktifList, nonaktifList, period=6){
+  // `period` boleh berupa angka (jumlah bulan terakhir, behavior lama) ATAU
+  // array label bulan eksplisit (hasil resolveChartPeriodLabels(), utk custom periode).
+  const labels = Array.isArray(period) ? period : lastNMonthKeys(period);
+  const recruit = labels.map(lbl => aktifList.filter(e => monthKeyOf(e._masukDate) === lbl).length);
+  const resign = labels.map(lbl => nonaktifList.filter(e => monthKeyOf(e._resignDate) === lbl).length);
+  return { labels, recruit, resign };
+}
+
+/* ---------- Chart period filter (preset + custom range, khusus chart tren) ---------- */
+const CHART_PERIOD_PRESETS = [
+  { key: 'last3', label: '3 Bulan Terakhir', months: 3 },
+  { key: 'last6', label: '6 Bulan Terakhir', months: 6 },
+  { key: 'last12', label: '12 Bulan Terakhir', months: 12 },
+  { key: 'ytd', label: 'Tahun Ini (YTD)' },
+  { key: 'custom', label: 'Custom Periode...' },
+];
+function monthInputValue(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+// fromYM/toYM format "YYYY-MM" (sesuai <input type="month">). Otomatis diurutkan
+// kalau terbalik, dan dibatasi maksimal 121 bulan supaya tidak meledak kalau ada input ekstrem.
+function monthKeysBetween(fromYM, toYM){
+  if (!fromYM || !toYM) return lastNMonthKeys(6);
+  const [fy, fm] = fromYM.split('-').map(Number);
+  const [ty, tm] = toYM.split('-').map(Number);
+  let fIdx = fy * 12 + (fm - 1);
+  let tIdx = ty * 12 + (tm - 1);
+  if (fIdx > tIdx) { [fIdx, tIdx] = [tIdx, fIdx]; }
+  if (tIdx - fIdx > 120) tIdx = fIdx + 120;
+  const out = [];
+  for (let idx = fIdx; idx <= tIdx; idx++) out.push(`${MONTHS_ID[idx % 12]} ${Math.floor(idx / 12)}`);
+  return out;
+}
+function resolveChartPeriodLabels(){
+  const cp = STATE.chartPeriod;
+  const now = new Date();
+  if (cp.mode === 'custom') return (cp.from && cp.to) ? monthKeysBetween(cp.from, cp.to) : lastNMonthKeys(6);
+  if (cp.mode === 'ytd') return monthKeysBetween(`${now.getFullYear()}-01`, monthInputValue(now));
+  const preset = CHART_PERIOD_PRESETS.find(p => p.key === cp.mode);
+  return lastNMonthKeys(preset && preset.months ? preset.months : 6);
+}
+function chartPeriodHeadingLabel(labels){
+  if (!labels || !labels.length) return '';
+  return labels.length === 1 ? labels[0] : `${labels[0]} – ${labels[labels.length-1]}`;
+}
+// UI bar filter periode — ditaruh di atas grid chart pada SA Overview, Admin Personal, & Admin Project.
+function chartPeriodFilterUI(){
+  const cp = STATE.chartPeriod;
+  return `
+  <div class="flex flex-wrap items-center gap-2 mb-3" id="chartPeriodBar">
+    <span class="text-[11px] text-ink-400 font-medium">Periode Chart Tren:</span>
+    <select id="chartPeriodMode" class="select-field !text-[12px] !py-1.5">
+      ${CHART_PERIOD_PRESETS.map(p => `<option value="${p.key}" ${cp.mode===p.key?'selected':''}>${escapeHtml(p.label)}</option>`).join('')}
+    </select>
+    <div id="chartPeriodCustomWrap" class="flex items-center gap-2 ${cp.mode==='custom' ? '' : 'hidden'}">
+      <input type="month" id="chartPeriodFrom" class="input-field !text-[12px] !py-1.5" value="${escapeHtml(cp.from)}" />
+      <span class="text-ink-400 text-[11px]">s/d</span>
+      <input type="month" id="chartPeriodTo" class="input-field !text-[12px] !py-1.5" value="${escapeHtml(cp.to)}" />
+    </div>
+  </div>`;
+}
+function buildTurnoverByProject(projectList){
+  const labels = projectList;
+  const data = projectList.map(p => {
+    const aktifCount = STATE.db.aktif.filter(e => e.PROJECT === p).length;
+    const resignCount = STATE.db.nonaktif.filter(e => e.PROJECT === p).length;
+    const base = aktifCount + resignCount;
+    return base ? Math.round((resignCount / base) * 1000) / 10 : 0;
+  });
+  return { labels, data };
+}
+
+/* =========================================================================
+   SUPER ADMIN VIEWS
+   ========================================================================= */
+function projectSummaryRows(){
+  return STATE.projects.map(p => {
+    const aktif = STATE.db.aktif.filter(e => e.PROJECT === p).length;
+    const rows = STATE.fulfillment.filter(r => r.project === p);
+    const plan = rows.reduce((s,r) => s+r.plan, 0);
+    const actual = rows.reduce((s,r) => s + STATE.db.aktif.filter(e => e.PROJECT===p && e.AREA===r.area && e.JABATAN===r.jabatan).length, 0);
+    return { p, aktif, plan, actual, vacant: Math.max(0, plan-actual) };
+  });
+}
+function viewSAOverview(){
+  const totalManpower = STATE.fulfillment.reduce((s,r) => s+r.plan, 0);
+  const totalAktif = STATE.db.aktif.length;
+  const totalVacant = Math.max(0, totalManpower - totalAktif);
+  const perProject = projectSummaryRows();
+  const trend = buildTrendData(STATE.db.aktif, STATE.db.nonaktif, resolveChartPeriodLabels());
+  const turnover = buildTurnoverByProject(STATE.projects);
+
+  return `
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+    ${metricCard('Total Projects', STATE.projects.length, 'Terdaftar di sistem', 'blue')}
+    ${metricCard('Total Manpower', totalManpower, 'Seluruh alokasi MPP (Plan)', 'gray')}
+    ${metricCard('Total Manpower Aktif', totalAktif, 'Seluruh database aktif', 'emerald')}
+    ${metricCard('Total Vacant', totalVacant, 'Manpower − Manpower Aktif', 'rose')}
+  </div>
+
+  ${chartPeriodFilterUI()}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">Tren Rekrutmen vs Resign — ${escapeHtml(chartPeriodHeadingLabel(trend.labels))}</p>
+      <canvas id="chartTrend" height="190"></canvas>
+    </div>
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">Turnover Rate per Proyek</p>
+      <canvas id="chartTurnover" height="190"></canvas>
+    </div>
+  </div>
+
+  <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Ringkasan per Proyek <span class="text-ink-400 font-normal">— klik baris untuk rincian vacant per area</span></p>
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>Project</th><th>MPP Plan</th><th>MPP Actual</th><th>MPP Vacant</th><th></th></tr></thead>
+      <tbody>
+        ${perProject.length ? perProject.map(r => `
+          <tr class="clickable-row" data-project-drill="${escapeHtml(r.p)}">
+            <td class="font-medium">${escapeHtml(r.p)}</td>
+            <td class="font-mono">${r.plan}</td>
+            <td class="font-mono">${r.actual}</td>
+            <td>${r.vacant > 0 ? badge(r.vacant+' Vacant','rose') : badge('Fulfilled','emerald')}</td>
+            <td class="text-ink-300">${ICONS.arrowRight}</td>
+          </tr>`).join('') : emptyRow(5,'Belum ada proyek terdaftar.')}
+      </tbody>
+    </table>
+  </div>
+  <div data-trend-data='${escapeHtml(JSON.stringify(trend))}' data-turnover-data='${escapeHtml(JSON.stringify(turnover))}' id="chartDataHolder" class="hidden"></div>
+  `;
+}
+
+function viewProjectDrilldown(project){
+  const rows = STATE.fulfillment.filter(r => r.project === project).map(r => {
+    const actual = STATE.db.aktif.filter(e => e.PROJECT===project && e.AREA===r.area && e.JABATAN===r.jabatan).length;
+    return { ...r, actual, vacant: r.plan - actual };
+  });
+  return `
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>Area</th><th>Jabatan</th><th>PIC</th><th>Plan</th><th>Actual</th><th>Vacant</th></tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `
+          <tr>
+            <td class="font-medium">${escapeHtml(r.area)}</td>
+            <td>${escapeHtml(r.jabatan)}</td>
+            <td class="text-ink-400">${escapeHtml(r.pic)}</td>
+            <td class="font-mono">${r.plan}</td><td class="font-mono">${r.actual}</td>
+            <td>${r.vacant>0?badge(r.vacant+' Vacant','rose'):(r.vacant===0?badge('Fulfilled','emerald'):badge('Surplus '+Math.abs(r.vacant),'gray'))}</td>
+          </tr>`).join('') : emptyRow(6,'Belum ada alokasi untuk proyek ini.')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+/* ---------- SA: List Projects + Add New Project wizard ---------- */
+function viewSAProjects(){
+  const rows = STATE.projects.map(p => {
+    const meta = STATE.projectMeta[p] || { client:'-', contractPeriod:'-', mode:'ongoing' };
+    const planRows = STATE.fulfillment.filter(r => r.project === p);
+    const plan = planRows.reduce((s,r)=>s+r.plan,0);
+    const actual = planRows.reduce((s,r) => s + STATE.db.aktif.filter(e => e.PROJECT===p && e.AREA===r.area && e.JABATAN===r.jabatan).length, 0);
+    return { p, meta, plan, actual };
+  });
+
+  return `
+  <div class="flex items-center justify-between mb-4">
+    <p class="text-[12.5px] text-ink-400 max-w-md">Seluruh proyek yang terdaftar di sistem. Gunakan "Tambah Proyek Baru" untuk inisialisasi, alokasi manpower, dan ingest database awal dalam satu alur.</p>
+    <button id="openWizardBtn" class="shrink-0 bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-medium rounded-lg px-4 py-2.5 flex items-center gap-2">${ICONS.init}Tambah Proyek Baru</button>
+  </div>
+
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>Nama Project</th><th>Nama Klien</th><th>Contract Periode</th><th>MPP Plan</th><th>MPP Actual</th><th>Status Awal</th><th></th></tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `
+          <tr>
+            <td class="font-medium">${escapeHtml(r.p)}</td>
+            <td class="text-ink-600">${escapeHtml(r.meta.client)}</td>
+            <td>${escapeHtml(r.meta.contractPeriod)}</td>
+            <td class="font-mono">${r.plan}</td>
+            <td class="font-mono">${r.actual}</td>
+            <td>${r.meta.mode === 'new' ? badge('Project Baru','amber') : badge('On-Going','blue')}</td>
+            <td class="flex gap-2">
+              <button data-manage-project="${escapeHtml(r.p)}" class="btn-detail">Kelola Alokasi</button>
+              <button data-delete-project="${escapeHtml(r.p)}" class="btn-ghost-rose">Hapus</button>
+            </td>
+          </tr>`).join('') : emptyRow(7,'Belum ada proyek terdaftar. Klik "Tambah Proyek Baru" untuk memulai.')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+const WIZARD_STEPS = ['Detail Proyek','Alokasi & Database','Preview & Submit'];
+function renderWizard(){
+  const w = STATE.wizard;
+  const planSum = w.allocRows.reduce((s,r)=>s+(Number(r.plan)||0),0);
+
+  const stepHeader = `
+    <div class="flex items-center px-5 pt-4">
+      ${WIZARD_STEPS.map((label, i) => {
+        const n = i+1;
+        const state = n < w.step ? 'done' : (n === w.step ? 'active' : '');
+        return `
+        <div class="wiz-step ${i>0?'flex-1':''}">
+          ${i>0 ? '<div class="wiz-line"></div>' : ''}
+          <div class="wiz-dot ${state}">${n < w.step ? '✓' : n}</div>
+          <span class="wiz-label ${n===w.step?'active':''} hidden sm:inline">${label}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+
+  let body = '';
+  if (w.step === 1) {
+    body = `
+    <div class="space-y-3.5 max-w-md">
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Nama Project</label>
+        <input id="wizName" class="input-field w-full" value="${escapeHtml(w.name)}" placeholder="cth. Lifebuoy Nasional" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Nama Klien</label>
+        <input id="wizClient" class="input-field w-full" value="${escapeHtml(w.client)}" placeholder="cth. PT Unilever Indonesia" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Contract Periode</label>
+        <select id="wizPeriod" class="select-field w-full">
+          ${['1 Bulan','2 Bulan','3 Bulan'].map(p=>`<option ${w.period===p?'selected':''}>${p}</option>`).join('')}
+          <option value="event" ${w.period==='event'?'selected':''}>Event-Based (Custom)</option>
+        </select>
+        <input id="wizPeriodCustom" class="input-field w-full mt-2 ${w.period==='event'?'':'hidden'}" placeholder="cth. Event Ramadan 2026 — 21 hari" value="${escapeHtml(w.periodCustom)}" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-2">Aktivasi Menu Tambahan (Feature Flag)</label>
+        <div class="space-y-2">
+          ${ADDITIONAL_MENUS.map(m => `
+            <div class="flex items-center justify-between">
+              <span class="text-[12.5px] text-ink-700">${m.label}</span>
+              <div class="switch ${w.flags[m.key]?'on':''}" data-wizflag="${m.key}"></div>
+            </div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  } else if (w.step === 2) {
+    body = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-5">
+      <div class="mode-tile ${w.mode==='new'?'selected':''}" data-wizmode="new">
+        <p class="mode-title font-semibold text-[13px] text-ink-900">Project Baru (New)</p>
+        <p class="text-[11.5px] text-ink-400 mt-1">Unduh & unggah template Alokasi Manpower saja. Database personil dimulai kosong karena project belum berjalan.</p>
+      </div>
+      <div class="mode-tile ${w.mode==='ongoing'?'selected':''}" data-wizmode="ongoing">
+        <p class="mode-title font-semibold text-[13px] text-ink-900">Project On-Going</p>
+        <p class="text-[11.5px] text-ink-400 mt-1">Migrasi project berjalan: unduh & unggah template Alokasi Manpower serta Database Manpower (Aktif & Non-Aktif).</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-${w.mode==='ongoing'?'3':'1 md:max-w-sm'} gap-3 mb-5">
+      <div class="dropzone !p-3.5 text-left">
+        ${ICONS.upload}
+        <p class="text-[12px] font-medium text-ink-900 mt-1.5">Alokasi Manpower</p>
+        <p class="text-[10.5px] text-ink-400 mb-2">Headers: ${ALLOC_TEMPLATE_HEADERS.join(', ')}</p>
+        <div class="flex items-center gap-3 text-[11.5px] font-semibold">
+          <button type="button" id="wizDownloadAlloc" class="text-ink-600 hover:underline flex items-center gap-1">${ICONS.download}Unduh Template</button>
+          <label class="text-accent-blue cursor-pointer hover:underline">Pilih File<input type="file" id="wizUploadAlloc" accept=".xlsx,.xls" class="hidden" /></label>
+        </div>
+        ${w.allocFileName ? `<p class="text-[10.5px] text-accent-emerald mt-1.5">${escapeHtml(w.allocFileName)} · ${w.allocRows.length} baris diimpor</p>` : ''}
+      </div>
+      ${w.mode === 'ongoing' ? `
+      <div class="dropzone !p-3.5 text-left">
+        ${ICONS.upload}
+        <p class="text-[12px] font-medium text-ink-900 mt-1.5">Database Aktif</p>
+        <p class="text-[10.5px] text-ink-400 mb-2">Sesuai template Master Database Aktif (${COLS_AKTIF.length} kolom)</p>
+        <div class="flex items-center gap-3 text-[11.5px] font-semibold">
+          <button type="button" id="wizDownloadAktif" class="text-ink-600 hover:underline flex items-center gap-1">${ICONS.download}Unduh Template</button>
+          <label class="text-accent-blue cursor-pointer hover:underline">Pilih File<input type="file" id="wizUploadAktif" accept=".xlsx,.xls" class="hidden" /></label>
+        </div>
+        ${w.aktifFile.name ? `<p class="text-[10.5px] text-accent-emerald mt-1.5">${escapeHtml(w.aktifFile.name)} · ${w.aktifFile.rows.length} baris</p>
+          <p class="text-[10.5px] text-ink-400 mt-0.5 truncate">Preview: ${w.aktifFile.rows.slice(0,3).map(r => escapeHtml(getCI(r,'NAMA SESUAI KTP') || '-')).join(', ')}${w.aktifFile.rows.length>3?', …':''}</p>` : ''}
+      </div>
+      <div class="dropzone !p-3.5 text-left">
+        ${ICONS.upload}
+        <p class="text-[12px] font-medium text-ink-900 mt-1.5">Database Non-Aktif</p>
+        <p class="text-[10.5px] text-ink-400 mb-2">Sesuai template Master Database Non-Aktif (${COLS_NONAKTIF.length} kolom)</p>
+        <div class="flex items-center gap-3 text-[11.5px] font-semibold">
+          <button type="button" id="wizDownloadNonaktif" class="text-ink-600 hover:underline flex items-center gap-1">${ICONS.download}Unduh Template</button>
+          <label class="text-accent-blue cursor-pointer hover:underline">Pilih File<input type="file" id="wizUploadNonaktif" accept=".xlsx,.xls" class="hidden" /></label>
+        </div>
+        ${w.nonaktifFile.name ? `<p class="text-[10.5px] text-accent-emerald mt-1.5">${escapeHtml(w.nonaktifFile.name)} · ${w.nonaktifFile.rows.length} baris</p>
+          <p class="text-[10.5px] text-ink-400 mt-0.5 truncate">Preview: ${w.nonaktifFile.rows.slice(0,3).map(r => escapeHtml(getCI(r,'NAMA SESUAI KTP') || '-')).join(', ')}${w.nonaktifFile.rows.length>3?', …':''}</p>` : ''}
+      </div>` : ''}
+    </div>
+    ${w.mode === 'new' ? `<p class="text-[11.5px] text-ink-400 mb-4 -mt-2">Database Manpower akan dimulai kosong dan terisi seiring rekrutmen berjalan.</p>` : ''}
+
+    <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Baris Alokasi Manpower <span class="text-ink-400 font-normal">— hasil upload tampil di sini dan tetap bisa disunting / ditambah manual</span></p>
+    <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_110px_90px] gap-2 mb-3 items-end">
+      <div><label class="text-[10.5px] text-ink-400 block mb-1">Area</label><input id="wizRowArea" class="input-field w-full" placeholder="cth. Tangerang" /></div>
+      <div><label class="text-[10.5px] text-ink-400 block mb-1">Jabatan</label><input id="wizRowJabatan" class="input-field w-full" placeholder="cth. Merchandiser" /></div>
+      <div><label class="text-[10.5px] text-ink-400 block mb-1">Plan</label><input id="wizRowPlan" type="number" min="1" class="input-field w-full" placeholder="6" /></div>
+      <button id="wizAddRow" class="bg-ink-100 hover:bg-ink-200 text-ink-700 text-[12px] font-semibold rounded-lg py-2">+ Tambah</button>
+    </div>
+    <div class="table-scroll" style="max-height:220px">
+      <table class="smart-table">
+        <thead><tr><th>Area</th><th>Jabatan</th><th>Plan</th><th></th></tr></thead>
+        <tbody>
+          ${w.allocRows.length ? w.allocRows.map((r,idx) => `
+            <tr><td>${escapeHtml(r.area)}</td><td>${escapeHtml(r.jabatan)}</td><td class="font-mono">${r.plan}</td>
+            <td><button data-wizdelrow="${idx}" class="btn-ghost-rose">${ICONS.trash}</button></td></tr>`).join('') : emptyRow(4,'Belum ada baris alokasi. Unggah template atau tambah manual.')}
+        </tbody>
+      </table>
+    </div>
+    `;
+  } else {
+    body = `
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="metric-card !p-4">
+        <p class="font-semibold text-[13px] text-ink-900 mb-2">Detail Proyek</p>
+        <dl class="space-y-1.5 text-[12.5px]">
+          <div class="flex justify-between"><dt class="text-ink-400">Nama Project</dt><dd class="font-medium">${escapeHtml(w.name || '—')}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Nama Klien</dt><dd class="font-medium">${escapeHtml(w.client || '—')}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Contract Periode</dt><dd class="font-medium">${escapeHtml(w.period==='event' ? (w.periodCustom||'Event-Based') : w.period)}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Mode</dt><dd>${w.mode==='new'?badge('Project Baru','amber'):badge('On-Going','blue')}</dd></div>
+        </dl>
+        <p class="font-semibold text-[13px] text-ink-900 mt-4 mb-1.5">Menu Tambahan Aktif</p>
+        <div class="flex flex-wrap gap-1.5">
+          ${ADDITIONAL_MENUS.filter(m=>w.flags[m.key]).map(m=>badge(m.label,'blue')).join('') || `<span class="text-[11.5px] text-ink-400">Tidak ada</span>`}
+        </div>
+      </div>
+      <div class="metric-card !p-4">
+        <p class="font-semibold text-[13px] text-ink-900 mb-2">Ringkasan Data</p>
+        <dl class="space-y-1.5 text-[12.5px]">
+          <div class="flex justify-between"><dt class="text-ink-400">Baris Alokasi Manpower</dt><dd class="font-mono font-medium">${w.allocRows.length}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Total MPP Plan</dt><dd class="font-mono font-medium">${planSum}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Database Aktif Diunggah</dt><dd class="font-mono font-medium">${w.mode==='ongoing'?w.aktifFile.rows.length:0}</dd></div>
+          <div class="flex justify-between"><dt class="text-ink-400">Database Non-Aktif Diunggah</dt><dd class="font-mono font-medium">${w.mode==='ongoing'?w.nonaktifFile.rows.length:0}</dd></div>
+        </dl>
+        <p class="text-[11px] text-ink-400 mt-3 leading-relaxed">Periksa kembali sebelum submit. Setelah disubmit, proyek akan langsung tampil di menu "List Projects" dan dapat diatur lebih lanjut melalui "Kelola Alokasi".</p>
+      </div>
+    </div>`;
+  }
+
+  return `
+  <div class="modal-backdrop" id="wizardBackdrop">
+    <div class="modal-panel modal-panel-wide fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-ink-200">
+        <p class="font-display font-semibold text-[14px] text-ink-900">Tambah Proyek Baru</p>
+        <button id="wizClose" class="text-ink-400 hover:text-ink-900 text-xl leading-none px-2">&times;</button>
+      </div>
+      ${stepHeader}
+      <div class="overflow-y-auto px-5 py-4 flex-1">${body}</div>
+      <div class="flex items-center justify-between px-5 py-3.5 border-t border-ink-200">
+        <button id="wizBack" class="text-[12.5px] font-medium text-ink-600 hover:text-ink-900 ${w.step===1?'invisible':''}">&larr; Kembali</button>
+        ${w.step < 3
+          ? `<button id="wizNext" class="bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-medium rounded-lg px-5 py-2.5">Lanjut &rarr;</button>`
+          : `<button id="wizSubmit" class="bg-accent-emerald hover:opacity-90 text-white text-[13px] font-medium rounded-lg px-5 py-2.5">Submit New Project</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+function viewProjAllocModal(){
+  const project = STATE.projAllocModal.project;
+  const meta = STATE.projectMeta[project];
+  const rows = STATE.fulfillment.map((r, idx) => ({ ...r, idx })).filter(r => r.project === project);
+  return `
+  <div class="modal-backdrop" id="allocModalBackdrop">
+    <div class="modal-panel modal-panel-wide fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-ink-200">
+        <div>
+          <p class="font-display font-semibold text-[14px] text-ink-900">Kelola Alokasi · ${escapeHtml(project)}</p>
+          <p class="text-[11.5px] text-ink-400">${escapeHtml(meta.client)} · ${escapeHtml(meta.contractPeriod)}</p>
+        </div>
+        <button id="allocModalClose" class="text-ink-400 hover:text-ink-900 text-xl leading-none px-2">&times;</button>
+      </div>
+      <div class="overflow-y-auto px-5 py-4 flex-1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="text-xs font-medium text-ink-600 block mb-1">Nama Klien</label>
+            <input id="pmClient" class="input-field w-full" value="${escapeHtml(meta.client)}" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-ink-600 block mb-1">Contract Periode</label>
+            <input id="pmPeriod" class="input-field w-full" value="${escapeHtml(meta.contractPeriod)}" />
+          </div>
+        </div>
+        <div class="flex items-center gap-4 mb-4">
+          ${ADDITIONAL_MENUS.map(m => `
+            <label class="flex items-center gap-2 text-[12px] text-ink-600">
+              <div class="switch ${STATE.featureFlags[project][m.key]?'on':''}" data-pmflag="${m.key}"></div>${m.label}
+            </label>`).join('')}
+        </div>
+
+        <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Tambah / Ubah Baris MPP</p>
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_1fr_110px_90px] gap-2 mb-3 items-end">
+          <div><label class="text-[10.5px] text-ink-400 block mb-1">Area</label><input id="pmRowArea" class="input-field w-full" placeholder="cth. Tangerang" /></div>
+          <div><label class="text-[10.5px] text-ink-400 block mb-1">Jabatan</label><input id="pmRowJabatan" class="input-field w-full" placeholder="cth. Merchandiser" /></div>
+          <div><label class="text-[10.5px] text-ink-400 block mb-1">Plan</label><input id="pmRowPlan" type="number" min="1" class="input-field w-full" placeholder="6" /></div>
+          <button id="pmAddRow" class="bg-ink-100 hover:bg-ink-200 text-ink-700 text-[12px] font-semibold rounded-lg py-2">+ Tambah</button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="smart-table">
+            <thead><tr><th>GRSM</th><th>Area</th><th>Jabatan</th><th>Plan</th><th>Actual</th><th>Vacant</th><th></th></tr></thead>
+            <tbody>
+              ${rows.length ? rows.map(r => {
+                const actual = STATE.db.aktif.filter(e => e.PROJECT===project && e.AREA===r.area && e.JABATAN===r.jabatan).length;
+                const vacant = r.plan - actual;
+                return `<tr>
+                  <td class="font-mono text-[11.5px]">${escapeHtml(r.grsm)}</td>
+                  <td>${escapeHtml(r.area)}</td><td>${escapeHtml(r.jabatan)}</td>
+                  <td><input type="number" min="0" class="input-field w-20 font-mono" data-pmplan="${r._id}" value="${r.plan}" /></td>
+                  <td class="font-mono">${actual}</td>
+                  <td>${vacant>0?badge(vacant,'rose'):badge('0','emerald')}</td>
+                  <td><button data-pmdel="${r._id}" class="btn-ghost-rose">${ICONS.trash}</button></td>
+                </tr>`;
+              }).join('') : emptyRow(7,'Belum ada alokasi untuk proyek ini.')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="flex items-center justify-end px-5 py-3.5 border-t border-ink-200">
+        <button id="allocModalDone" class="bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-medium rounded-lg px-5 py-2.5">Selesai</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- SA: Users & Assignment ---------- */
+function viewSAUsers(){
+  const editing = STATE.users.find(u => u.id === STATE.editingUserId);
+  STATE.userFormProjects = editing ? [...editing.projects] : (STATE.userFormProjects && STATE._userFormFor === 'new' ? STATE.userFormProjects : []);
+  STATE._userFormFor = editing ? editing.id : 'new';
+  return `
+  <div class="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-5">
+    <form id="formUser" class="metric-card !p-5 space-y-3.5 self-start">
+      <p class="font-display font-semibold text-sm text-ink-900">${editing ? 'Ubah Akun Admin' : 'User & Project Assignment Matrix'}</p>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Nama Admin</label>
+        <input name="name" required class="input-field w-full" placeholder="cth. Dimas Pratama" value="${editing?escapeHtml(editing.name):''}" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Username</label>
+        <input name="username" required class="input-field w-full" placeholder="cth. dimas" value="${editing?escapeHtml(editing.username):''}" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Password</label>
+        <input name="password" class="input-field w-full" placeholder="${editing ? 'Kosongkan untuk mempertahankan password lama' : 'min. 6 karakter'}" value="${editing?escapeHtml(editing.password):''}" />
+        ${editing ? '<p class="text-[11px] text-ink-400 mt-1">Kosongkan jika tidak ingin mengubah password.</p>' : ''}
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-1">Email</label>
+        <input name="email" type="email" required class="input-field w-full" placeholder="nama@gmail.com" value="${editing?escapeHtml(editing.email):''}" />
+      </div>
+      <div>
+        <label class="text-xs font-medium text-ink-600 block mb-2">Proyek yang Dikelola</label>
+        <div class="relative">
+          <button type="button" id="userProjDropdownBtn" class="select-field w-full flex items-center justify-between text-left">
+            <span>${STATE.userFormProjects.length ? STATE.userFormProjects.length + ' proyek dipilih' : 'Pilih proyek...'}</span>
+            <span class="text-ink-400 text-[10px]">&#9662;</span>
+          </button>
+          <div id="userProjDropdownPanel" class="hidden absolute z-10 mt-1 w-full bg-white border border-ink-200 rounded-lg shadow-lg max-h-56 overflow-y-auto p-1.5">
+            ${STATE.allProjects.length ? STATE.allProjects.map(p => `
+              <label class="flex items-center gap-2 text-[12.5px] text-ink-700 px-2 py-1.5 hover:bg-ink-50 rounded cursor-pointer">
+                <input type="checkbox" data-userproj="${escapeHtml(p)}" class="rounded border-ink-300" ${STATE.userFormProjects.includes(p) ? 'checked' : ''} /> ${escapeHtml(p)}
+              </label>`).join('') : `<p class="text-[11.5px] text-ink-400 px-2 py-1.5">Belum ada proyek terdaftar.</p>`}
+          </div>
+        </div>
+        <div id="userProjBadges" class="flex flex-wrap gap-1 mt-2">${STATE.userFormProjects.map(p=>badge(p,'blue')).join('')}</div>
+      </div>
+      <div class="flex gap-2">
+        <button type="submit" class="flex-1 bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-medium rounded-lg py-2.5">${editing ? 'Update Akun' : 'Buat Akun Admin'}</button>
+        ${editing ? `<button type="button" id="cancelEditUser" class="text-[12.5px] font-medium text-ink-500 hover:text-ink-900 px-3">Batal</button>` : ''}
+      </div>
+    </form>
+
+    <div>
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Akun Admin Terdaftar</p>
+      <div class="table-scroll">
+        <table class="smart-table">
+          <thead><tr><th>Nama</th><th>Username</th><th>Password</th><th>Email</th><th>Proyek Dikelola</th><th></th></tr></thead>
+          <tbody>
+            ${STATE.users.length ? STATE.users.map((u) => `
+              <tr>
+                <td class="font-medium">${escapeHtml(u.name)}</td>
+                <td class="font-mono text-[12px]">${escapeHtml(u.username)}</td>
+                <td class="font-mono text-[12px] text-ink-400">${escapeHtml(u.password)}</td>
+                <td class="text-ink-400">${escapeHtml(u.email)}</td>
+                <td><div class="flex flex-wrap gap-1">${u.projects.map(p=>badge(p,'blue')).join('') || `<span class="text-ink-300 text-[11px]">—</span>`}</div></td>
+                <td>
+                  <div class="flex items-center gap-2">
+                    <button data-edit-user="${u.id}" class="btn-ghost-blue">${ICONS.edit}</button>
+                    <button data-del-user="${u.id}" class="btn-ghost-rose">${ICONS.trash}</button>
+                  </div>
+                </td>
+              </tr>`).join('') : emptyRow(6,'Belum ada akun Admin terdaftar.')}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-[11px] text-ink-400 mt-2">Akun yang dibuat di sini langsung tersedia untuk login dan hanya akan melihat proyek yang dicentang di atas.</p>
+    </div>
+  </div>`;
+}
+
+/* =========================================================================
+   ADMIN / USER VIEWS
+   ========================================================================= */
+function currentDbRows(){
+  const tab = STATE.dbTab;
+  const all = (tab === 'aktif' ? STATE.db.aktif : STATE.db.nonaktif).filter(e => e.PROJECT === STATE.activeProject);
+  const f = STATE.dbFilters;
+  return all.filter(e =>
+    (f.pic === 'all' || e['PIC/ADMIN'] === f.pic) &&
+    (f.area === 'all' || e.AREA === f.area) &&
+    (f.tl === 'all' || e['TEAM LEADER'] === f.tl) &&
+    (f.q === '' || e['NAMA SESUAI KTP'].toLowerCase().includes(f.q.toLowerCase()) || e.NIP.toLowerCase().includes(f.q.toLowerCase()))
+  );
+}
+function uniqueVals(rows, key){ return [...new Set(rows.map(r => r[key]))].sort(); }
+
+/* ---------- Admin: Personal Overview (all handled projects) ---------- */
+function viewAdminPersonal(){
+  const myProjects = STATE.projects;
+  const aktifAll = STATE.db.aktif.filter(e => myProjects.includes(e.PROJECT));
+  const totalManpower = STATE.fulfillment.filter(r => myProjects.includes(r.project)).reduce((s,r)=>s+r.plan,0);
+  const totalAktif = aktifAll.length;
+  const totalVacant = Math.max(0, totalManpower - totalAktif);
+  const nonaktifAll = STATE.db.nonaktif.filter(e => myProjects.includes(e.PROJECT));
+  const trend = buildTrendData(aktifAll, nonaktifAll, resolveChartPeriodLabels());
+  const turnover = buildTurnoverByProject(myProjects);
+
+  const perProject = myProjects.map(p => {
+    const rows = STATE.fulfillment.filter(r => r.project === p);
+    const plan = rows.reduce((s,r)=>s+r.plan,0);
+    const actual = rows.reduce((s,r) => s + STATE.db.aktif.filter(e => e.PROJECT===p && e.AREA===r.area && e.JABATAN===r.jabatan).length, 0);
+    return { p, plan, actual, vacant: Math.max(0, plan-actual) };
+  });
+
+  return `
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+    ${metricCard('Total Projects', myProjects.length, 'Proyek yang Anda kelola', 'blue')}
+    ${metricCard('Total Manpower', totalManpower, 'Alokasi MPP proyek Anda', 'gray')}
+    ${metricCard('Total Manpower Aktif', totalAktif, 'Database aktif proyek Anda', 'emerald')}
+    ${metricCard('Total Vacant', totalVacant, 'Manpower − Manpower Aktif', 'rose')}
+  </div>
+
+  ${chartPeriodFilterUI()}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">Tren Rekrutmen vs Resign — ${escapeHtml(chartPeriodHeadingLabel(trend.labels))}</p>
+      <canvas id="chartTrend" height="190"></canvas>
+    </div>
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">Turnover Rate per Proyek</p>
+      <canvas id="chartTurnover" height="190"></canvas>
+    </div>
+  </div>
+
+  <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Ringkasan per Proyek yang Anda Kelola</p>
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>Project</th><th>MPP Plan</th><th>MPP Actual</th><th>MPP Vacant</th></tr></thead>
+      <tbody>
+        ${perProject.length ? perProject.map(r => `
+          <tr>
+            <td class="font-medium">${escapeHtml(r.p)}</td>
+            <td class="font-mono">${r.plan}</td><td class="font-mono">${r.actual}</td>
+            <td>${r.vacant>0?badge(r.vacant+' Vacant','rose'):badge('Fulfilled','emerald')}</td>
+          </tr>`).join('') : emptyRow(4,'Belum ada proyek.')}
+      </tbody>
+    </table>
+  </div>
+  <div data-trend-data='${escapeHtml(JSON.stringify(trend))}' data-turnover-data='${escapeHtml(JSON.stringify(turnover))}' id="chartDataHolder" class="hidden"></div>
+  `;
+}
+
+/* ---------- Admin: Project Overview (scoped to selected project) ---------- */
+function viewAdminProject(){
+  const p = STATE.activeProject;
+  const rows = STATE.fulfillment.filter(r => r.project === p).map(r => {
+    const actual = STATE.db.aktif.filter(e => e.PROJECT===p && e.AREA===r.area && e.JABATAN===r.jabatan).length;
+    return { ...r, actual, vacant: r.plan - actual };
+  });
+  const totalMpp = rows.reduce((s,r)=>s+r.plan,0);
+  const mppActual = rows.reduce((s,r)=>s+r.actual,0);
+  const mppVacant = Math.max(0, totalMpp - mppActual);
+  const aktifList = STATE.db.aktif.filter(e => e.PROJECT === p);
+  const nonaktifList = STATE.db.nonaktif.filter(e => e.PROJECT === p);
+  const trend = buildTrendData(aktifList, nonaktifList, resolveChartPeriodLabels());
+
+  return `
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+    ${metricCard('Total MPP', totalMpp, p, 'blue')}
+    ${metricCard('MPP Actual', mppActual, 'Dari Database Aktif', 'emerald')}
+    ${metricCard('MPP Vacant', mppVacant, 'Total MPP − MPP Actual', 'rose')}
+  </div>
+
+  ${chartPeriodFilterUI()}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">Tren Rekrutmen vs Resign — ${escapeHtml(p)} <span class="text-ink-400 font-normal">(${escapeHtml(chartPeriodHeadingLabel(trend.labels))})</span></p>
+      <canvas id="chartTrend" height="190"></canvas>
+    </div>
+    <div class="metric-card !p-4">
+      <p class="text-[12.5px] font-semibold text-ink-900 mb-3">MPP Plan vs Actual per Area</p>
+      <canvas id="chartAreaPlanActual" height="190"></canvas>
+    </div>
+  </div>
+
+  <p class="text-[12.5px] font-semibold text-ink-900 mb-2">Rincian Alokasi · ${escapeHtml(p)}</p>
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>GRSM</th><th>Area</th><th>Jabatan</th><th>Plan</th><th>Actual</th><th>Vacant</th></tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `
+          <tr>
+            <td class="font-mono text-[11.5px]">${escapeHtml(r.grsm)}</td>
+            <td>${escapeHtml(r.area)}</td><td>${escapeHtml(r.jabatan)}</td>
+            <td class="font-mono">${r.plan}</td><td class="font-mono">${r.actual}</td>
+            <td>${r.vacant>0?badge(r.vacant+' Vacant','rose'):(r.vacant===0?badge('Fulfilled','emerald'):badge('Surplus '+Math.abs(r.vacant),'gray'))}</td>
+          </tr>`).join('') : emptyRow(6,'Belum ada alokasi untuk proyek ini.')}
+      </tbody>
+    </table>
+  </div>
+  <div data-trend-data='${escapeHtml(JSON.stringify(trend))}' data-area-data='${escapeHtml(JSON.stringify(rows.map(r=>({area:r.area,plan:r.plan,actual:r.actual}))))}' id="chartDataHolder" class="hidden"></div>
+  `;
+}
+
+function viewDatabase(){
+  const allProjectAktif = STATE.db.aktif.filter(e => e.PROJECT === STATE.activeProject);
+  const allProjectNonaktif = STATE.db.nonaktif.filter(e => e.PROJECT === STATE.activeProject);
+  const baseRows = (STATE.dbTab === 'aktif' ? allProjectAktif : allProjectNonaktif);
+  const rows = currentDbRows();
+  const cols = STATE.dbTab === 'aktif' ? ESSENTIAL_AKTIF : ESSENTIAL_NONAKTIF;
+
+  return `
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+    ${metricCard('Total Database Aktif', allProjectAktif.length, STATE.activeProject, 'emerald')}
+    ${metricCard('Total Database Non-Aktif', allProjectNonaktif.length, STATE.activeProject, 'gray')}
+  </div>
+
+  <div class="flex items-center gap-1 border-b border-ink-200 mb-4">
+    <div class="tab-btn ${STATE.dbTab==='aktif'?'active':''}" data-dbtab="aktif">Aktif</div>
+    <div class="tab-btn ${STATE.dbTab==='nonaktif'?'active':''}" data-dbtab="nonaktif">Non-Aktif</div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    <input id="dbSearch" value="${escapeHtml(STATE.dbFilters.q)}" placeholder="Cari nama / NIP..." class="input-field w-56" />
+    <select id="dbPic" class="select-field"><option value="all">Semua PIC</option>${uniqueVals(baseRows,'PIC/ADMIN').map(v=>`<option ${STATE.dbFilters.pic===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <select id="dbArea" class="select-field"><option value="all">Semua Area</option>${uniqueVals(baseRows,'AREA').map(v=>`<option ${STATE.dbFilters.area===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <select id="dbTl" class="select-field"><option value="all">Semua Team Leader</option>${uniqueVals(baseRows,'TEAM LEADER').map(v=>`<option ${STATE.dbFilters.tl===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <span class="text-[11.5px] text-ink-400 ml-auto">${rows.length} dari ${baseRows.length} data ditampilkan</span>
+  </div>
+
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}<th>Action</th></tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `
+          <tr>
+            ${cols.map(c => `<td class="${c==='NOMOR KTP (NIK)'||c==='NIP'?'font-mono text-[12px]':''}">${escapeHtml(r[c] ?? '-')}</td>`).join('')}
+            <td>
+              <div class="flex items-center gap-1.5">
+                <button class="btn-detail" data-detail="${escapeHtml(r.NIP)}|${STATE.dbTab}">Detail</button>
+                ${STATE.dbTab === 'aktif' ? `<button class="btn-resign" data-resign="${escapeHtml(r.NIP)}">Set Resign</button>` : ''}
+              </div>
+            </td>
+          </tr>`).join('') : emptyRow(cols.length+1, 'Belum ada data untuk filter ini. Coba ubah filter atau unggah data melalui Super Admin (List Projects).')}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-[11px] text-ink-400 mt-2">Model pemuatan tertunda: hanya kolom esensial dimuat di tabel utama — klik Detail untuk menarik seluruh 46 kolom data secara komprehensif.</p>
+  `;
+}
+
+function fulfillmentRowsForProject(){
+  return STATE.fulfillment.filter(r => r.project === STATE.activeProject).map(r => {
+    const actual = STATE.db.aktif.filter(e => e.PROJECT===r.project && e.AREA===r.area && e.JABATAN===r.jabatan).length;
+    return { ...r, actual, vacant: r.plan - actual };
+  });
+}
+function viewFulfillment(){
+  const rows = fulfillmentRowsForProject();
+  const totalPlan = rows.reduce((s,r)=>s+r.plan,0);
+  const totalActual = rows.reduce((s,r)=>s+r.actual,0);
+  const totalVacant = Math.max(0, totalPlan-totalActual);
+  const visibleRows = STATE.fulfillHideFull ? rows.filter(r => r.vacant !== 0) : rows;
+
+  return `
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+    ${metricCard('MPP Plan', totalPlan, 'Dari Master Fulfillment', 'blue')}
+    ${metricCard('MPP Actual', totalActual, 'Dari Database Aktif', 'emerald')}
+    ${metricCard('MPP Vacant', totalVacant, 'Plan − Actual', 'rose')}
+  </div>
+
+  <div class="flex items-center justify-between mb-3">
+    <label class="flex items-center gap-2 text-[12.5px] text-ink-600 cursor-pointer">
+      <input type="checkbox" id="hideFullToggle" ${STATE.fulfillHideFull?'checked':''} class="rounded border-ink-300" />
+      Sembunyikan baris yang sudah terpenuhi
+    </label>
+    <span class="text-[11.5px] text-ink-400">${visibleRows.length} dari ${rows.length} baris</span>
+  </div>
+
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr><th>GRSM</th><th>PIC</th><th>JABATAN</th><th>AREA</th><th>PLAN</th><th>ACTUAL</th><th>VACANT</th></tr></thead>
+      <tbody>
+        ${visibleRows.length ? visibleRows.map(r => `
+          <tr>
+            <td class="font-mono text-[11.5px]">${escapeHtml(r.grsm)}</td>
+            <td>${escapeHtml(r.pic)}</td><td>${escapeHtml(r.jabatan)}</td><td>${escapeHtml(r.area)}</td>
+            <td class="font-mono">${r.plan}</td><td class="font-mono">${r.actual}</td>
+            <td>${r.vacant>0?badge(r.vacant+' Vacant','rose'):(r.vacant===0?badge('Fulfilled','emerald'):badge('Surplus '+Math.abs(r.vacant),'gray'))}</td>
+          </tr>`).join('') : emptyRow(7,'Tidak ada baris untuk ditampilkan.')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function pkwtRowsForProject(){
+  return STATE.pkwt.filter(r => r.project === STATE.activeProject);
+}
+function filteredPkwtRows(){
+  const f = STATE.pkwtFilters;
+  return pkwtRowsForProject().filter(r =>
+    (f.periode==='all' || r.periode===f.periode) &&
+    (f.pic==='all' || r.pic===f.pic) &&
+    (f.area==='all' || r.area===f.area) &&
+    (f.status==='all' || (f.status==='sudah' ? r.sudah : !r.sudah)) &&
+    (f.q==='' || r.nama.toLowerCase().includes(f.q.toLowerCase()) || r.nip.toLowerCase().includes(f.q.toLowerCase()))
+  );
+}
+function viewPKWT(){
+  const all = pkwtRowsForProject();
+  const sudah = all.filter(r=>r.sudah).length;
+  const belum = all.length - sudah;
+  const rows = filteredPkwtRows();
+  const allChecked = rows.length > 0 && rows.every(r => r.sudah);
+
+  return `
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+    ${metricCard('Total MPP (Aktif)', all.length, STATE.activeProject, 'blue')}
+    ${metricCard('Sudah Mengembalikan', sudah, 'Dokumen kontrak diterima', 'emerald')}
+    ${metricCard('Belum Mengembalikan', belum, 'Perlu ditindaklanjuti', 'rose')}
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2 mb-3">
+    <select id="pkwtPeriode" class="select-field"><option value="all">Semua Periode</option>${[...new Set(all.map(r=>r.periode))].map(v=>`<option ${STATE.pkwtFilters.periode===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <input id="pkwtSearch" value="${escapeHtml(STATE.pkwtFilters.q)}" placeholder="Cari nama / NIP..." class="input-field w-52" />
+    <select id="pkwtPic" class="select-field"><option value="all">Semua PIC</option>${uniqueValsArr(all,'pic').map(v=>`<option ${STATE.pkwtFilters.pic===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <select id="pkwtArea" class="select-field"><option value="all">Semua Area</option>${uniqueValsArr(all,'area').map(v=>`<option ${STATE.pkwtFilters.area===v?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>
+    <select id="pkwtStatus" class="select-field">
+      <option value="all" ${STATE.pkwtFilters.status==='all'?'selected':''}>Semua Status</option>
+      <option value="sudah" ${STATE.pkwtFilters.status==='sudah'?'selected':''}>Sudah Kembali</option>
+      <option value="belum" ${STATE.pkwtFilters.status==='belum'?'selected':''}>Belum Kembali</option>
+    </select>
+  </div>
+
+  <div class="table-scroll">
+    <table class="smart-table">
+      <thead><tr>
+        <th>No</th><th>NIP</th><th>Nama</th><th>Jabatan</th><th>Area</th><th>PIC</th><th>Tgl Masuk</th>
+        <th><div class="flex items-center gap-1.5"><div class="cb-pill ${allChecked?'checked':''}" id="pkwtSelectAll">${allChecked?checkMark():''}</div>Sudah Mengembalikan</div></th>
+        <th>Status</th>
+      </tr></thead>
+      <tbody>
+        ${rows.length ? rows.map(r => `
+          <tr>
+            <td>${r.no}</td><td class="font-mono text-[12px]">${escapeHtml(r.nip)}</td><td class="font-medium">${escapeHtml(r.nama)}</td>
+            <td>${escapeHtml(r.jabatan)}</td><td>${escapeHtml(r.area)}</td><td>${escapeHtml(r.pic)}</td><td>${escapeHtml(r.tglMasuk)}</td>
+            <td><div class="cb-pill ${r.sudah?'checked':''}" data-pkwt-toggle="${escapeHtml(r.nip)}">${r.sudah?checkMark():''}</div></td>
+            <td>${r.sudah?badge('Sudah Kembali','emerald'):badge('Belum Kembali','rose')}</td>
+          </tr>`).join('') : emptyRow(9,'Tidak ada data PKWT untuk filter ini.')}
+      </tbody>
+    </table>
+  </div>`;
+}
+function uniqueValsArr(rows,key){ return [...new Set(rows.map(r=>r[key]))].sort(); }
+function checkMark(){ return `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>`; }
+
+function viewClosing(){
+  const teams = TL_POOL.map(tl => ({
+    tl,
+    count: STATE.db.aktif.filter(e => e.PROJECT===STATE.activeProject && e['TEAM LEADER']===tl).length,
+  })).filter(t => t.count > 0);
+  const lockKeyPrefix = `${STATE.activeProject}|${STATE.closingPeriod}|`;
+  const closedCount = teams.filter(t => STATE.closingLocks[lockKeyPrefix+t.tl]).length;
+
+  return `
+  <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center gap-2">
+      <span class="text-[12.5px] text-ink-600 font-medium">Periode Closing:</span>
+      <select id="closingPeriodSel" class="select-field">
+        ${['April 2026','Mei 2026','Juni 2026'].map(p=>`<option ${STATE.closingPeriod===p?'selected':''}>${p}</option>`).join('')}
+      </select>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+    ${metricCard('Total Tim', teams.length, 'Team Leader aktif di proyek ini', 'blue')}
+    ${metricCard('Sudah Closing', closedCount, 'Absensi terkunci', 'emerald')}
+    ${metricCard('Belum Closing', teams.length - closedCount, 'Menunggu rekap final', 'rose')}
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+    ${teams.length ? teams.map(t => {
+      const key = lockKeyPrefix + t.tl;
+      const locked = !!STATE.closingLocks[key];
+      return `
+      <div class="metric-card !p-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="font-semibold text-[13px] text-ink-900">${escapeHtml(t.tl)}</p>
+            <p class="text-[11.5px] text-ink-400">${t.count} personil dipantau</p>
+          </div>
+          ${locked ? `<span class="text-ink-300">${svgIconLock()}</span>` : ''}
+        </div>
+        <div class="mt-3">${locked ? badge('Sudah Ditutup','emerald') : badge('Belum Ditutup','rose')}</div>
+        <button data-closing-toggle="${escapeHtml(t.tl)}" class="mt-3 w-full text-[12px] font-semibold rounded-lg py-2 ${locked ? 'bg-ink-100 text-ink-400' : 'bg-ink-900 text-white hover:bg-ink-800'}">
+          ${locked ? 'Buka Kembali' : 'Tutup Periode'}
+        </button>
+      </div>`;
+    }).join('') : `<div class="col-span-full">${emptyRowDiv('Belum ada tim untuk proyek ini.')}</div>`}
+  </div>`;
+}
+function svgIconLock(){ return svgIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',16); }
+
+function viewComingSoon(menu){
+  if (!menu) return '';
+  const flag = STATE.featureFlags[STATE.activeProject]?.[menu.key];
+  return `
+  <div class="coming-soon-box max-w-xl mx-auto mt-10">
+    <div class="w-12 h-12 rounded-full bg-ink-100 text-ink-400 flex items-center justify-center mx-auto mb-3">${ICONS.soon}</div>
+    <p class="font-display font-semibold text-base text-ink-900">${menu.label}</p>
+    <span class="badge badge-gray mt-2">Coming Soon — Fase 2</span>
+    <p class="text-[12.5px] text-ink-400 mt-3 leading-relaxed">
+      ${flag
+        ? 'Modul ini telah diaktifkan oleh Super Admin untuk proyek ' + escapeHtml(STATE.activeProject) + '. Pengembangan fungsional penuh menyusul pada Fase 2 (Backend Integration).'
+        : 'Modul ini belum diaktifkan oleh Super Admin untuk proyek ' + escapeHtml(STATE.activeProject) + '.'}
+    </p>
+    <button disabled class="mt-4 bg-ink-100 text-ink-400 text-[12.5px] font-medium rounded-lg px-4 py-2 cursor-not-allowed">Buka Modul</button>
+  </div>`;
+}
+
+/* =========================================================================
+   OVERLAYS — detail modal / project wizard / alloc-CRUD modal
+   (only one is open at a time; priority: wizard > alloc modal > detail drawer)
+   ========================================================================= */
+function renderOverlay(){
+  const root = document.getElementById('modalRoot');
+  if (STATE.wizard.open) {
+    root.innerHTML = renderWizard();
+    bindWizardEvents();
+    return;
+  }
+  if (STATE.projAllocModal.open) {
+    root.innerHTML = viewProjAllocModal();
+    bindAllocModalEvents();
+    return;
+  }
+  if (STATE.resignModal.open) {
+    root.innerHTML = renderResignModal();
+    bindResignModalEvents();
+    return;
+  }
+  if (STATE.modal.open) {
+    const statusVal = STATE.modal.statusBadge;
+    root.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal-panel modal-panel-wide fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-ink-200">
+          <div>
+            <div class="flex items-center gap-2">
+              <p class="font-display font-semibold text-[14px] text-ink-900">${escapeHtml(STATE.modal.title)}</p>
+              ${statusVal ? (statusVal === 'Aktif' ? badge('Aktif','emerald') : badge('Non-Aktif','rose')) : ''}
+            </div>
+            <p class="text-[11.5px] text-ink-400">${STATE.modal.rows.length} kolom data lengkap — ubah field di bawah lalu klik Simpan Perubahan</p>
+          </div>
+          <button id="modalClose" class="text-ink-400 hover:text-ink-900 text-xl leading-none px-2">&times;</button>
+        </div>
+        <div class="overflow-y-auto px-5 py-4 space-y-5">
+          ${STATE.modal.groups.map(g => `
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-accent-blue mb-2.5 pb-1.5 border-b border-ink-100">${escapeHtml(g.title)}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+                ${g.rows.map(([k,v]) => {
+                  const editable = !['NO','NIP','STATUS','PROJECT'].includes(k);
+                  return `
+                  <div>
+                    <p class="text-[10.5px] uppercase tracking-wide text-ink-400 font-medium">${escapeHtml(k)}</p>
+                    ${editable
+                      ? `<input data-field="${escapeHtml(k)}" class="input-field w-full mt-0.5 text-[13px]" value="${escapeHtml(v ?? '')}" />`
+                      : `<p class="text-[13px] text-ink-900 mt-0.5 break-words">${escapeHtml(v ?? '-')}</p>`}
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="flex items-center justify-between gap-2 px-5 py-3.5 border-t border-ink-200">
+          <button id="modalDelete" class="text-[12.5px] font-medium text-accent-rose hover:underline">Hapus Personil</button>
+          <div class="flex items-center gap-2">
+            <button id="modalCancel" class="text-[12.5px] font-medium text-ink-600 hover:text-ink-900 px-3">Tutup</button>
+            <button id="modalSave" class="bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-medium rounded-lg px-5 py-2.5">Simpan Perubahan</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+    document.getElementById('modalClose').onclick = closeModal;
+    document.getElementById('modalCancel').onclick = closeModal;
+    document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'modalBackdrop') closeModal(); });
+    document.getElementById('modalSave').onclick = async () => {
+      const inputs = root.querySelectorAll('[data-field]');
+      const payload = {};
+      inputs.forEach(inp => {
+        const uiKey = inp.dataset.field;
+        const dbKey = UI_TO_DB_FIELD[uiKey];
+        if (dbKey) payload[dbKey] = inp.value;
+      });
+      try {
+        await updateEmployeeOnServer(STATE.modal.employeeId, payload);
+        showToast('Perubahan personil berhasil disimpan ke database.', 'success');
+        await loadActiveProjectData();
+        closeModal();
+        renderContent();
+      } catch (err) {
+        showToast(err.message || 'Gagal menyimpan perubahan.', 'warn');
+      }
+    };
+    document.getElementById('modalDelete').onclick = async () => {
+      if (!confirm('Hapus personil ini secara permanen dari database?')) return;
+      try {
+        await deleteEmployeeOnServer(STATE.modal.employeeId);
+        showToast('Personil berhasil dihapus dari database.', 'success');
+        await loadActiveProjectData();
+        closeModal();
+        renderContent();
+      } catch (err) {
+        showToast(err.message || 'Gagal menghapus personil.', 'warn');
+      }
+    };
+    return;
+  }
+  root.innerHTML = '';
+}
+function openDetailModal(nip, tab){
+  const list = tab === 'aktif' ? STATE.db.aktif : STATE.db.nonaktif;
+  const groupDefs = tab === 'aktif' ? DETAIL_GROUPS_AKTIF : DETAIL_GROUPS_NONAKTIF;
+  const allCols = tab === 'aktif' ? COLS_AKTIF : COLS_NONAKTIF;
+  const record = list.find(e => e.NIP === nip);
+  if (!record) return;
+
+  // Build groups from the defined sections, then sweep any leftover columns
+  // into a safety-net "Lainnya" group so nothing is ever silently dropped.
+  const used = new Set();
+  const groups = groupDefs.map(g => {
+    g.keys.forEach(k => used.add(k));
+    return { title: g.title, rows: g.keys.filter(k => allCols.includes(k)).map(k => [k, record[k]]) };
+  });
+  const leftover = allCols.filter(k => !used.has(k));
+  if (leftover.length) groups.push({ title:'Lainnya', rows: leftover.map(k => [k, record[k]]) });
+
+  STATE.modal = { open:true, title: `${record['NAMA SESUAI KTP']} · ${record.NIP}`, statusBadge: record.STATUS, rows: allCols, groups, employeeId: record._id };
+  renderOverlay();
+}
+function closeModal(){ STATE.modal.open = false; renderOverlay(); }
+
+/* ---------- Set Resign control ---------- */
+const ALASAN_RESIGN_OPTIONS = ['Mengundurkan Diri','Habis Kontrak','Tidak Lapor (Mangkir)','Pelanggaran SOP'];
+function openResignModal(nip){ STATE.resignModal = { open:true, nip }; renderOverlay(); }
+function closeResignModal(){ STATE.resignModal.open = false; renderOverlay(); }
+function renderResignModal(){
+  const emp = STATE.db.aktif.find(e => e.NIP === STATE.resignModal.nip);
+  if (!emp) { STATE.resignModal.open = false; return ''; }
+  return `
+  <div class="modal-backdrop" id="resignBackdrop">
+    <div class="modal-panel fade-in" style="max-width:480px">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-ink-200">
+        <div>
+          <p class="font-display font-semibold text-[14px] text-ink-900">Set Resign</p>
+          <p class="text-[11.5px] text-ink-400">${escapeHtml(emp['NAMA SESUAI KTP'])} · ${escapeHtml(emp.NIP)} · ${escapeHtml(emp.AREA)} / ${escapeHtml(emp.JABATAN)}</p>
+        </div>
+        <button id="resignClose" class="text-ink-400 hover:text-ink-900 text-xl leading-none px-2">&times;</button>
+      </div>
+      <div class="px-5 py-4 space-y-3.5">
+        <p class="text-[12px] text-ink-400 leading-relaxed">Personil akan dipindahkan dari Database Aktif ke Database Non-Aktif. Lengkapi data berikut agar pencatatan resign rapi.</p>
+        <div>
+          <label class="text-xs font-medium text-ink-600 block mb-1">Tanggal Resign</label>
+          <input id="resignDate" type="date" class="input-field w-full" value="${new Date().toISOString().slice(0,10)}" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-ink-600 block mb-1">Alasan Resign</label>
+          <select id="resignReason" class="select-field w-full">
+            ${ALASAN_RESIGN_OPTIONS.map(a => `<option>${a}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-ink-600 block mb-1">MPP Pengganti <span class="text-ink-400 font-normal">(opsional)</span></label>
+          <input id="resignReplacement" class="input-field w-full" placeholder="Nama calon pengganti / catatan, jika sudah ada" />
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-ink-200">
+        <button id="resignCancel" class="text-[12.5px] font-medium text-ink-600 hover:text-ink-900 px-3">Batal</button>
+        <button id="resignConfirm" class="bg-accent-rose hover:opacity-90 text-white text-[13px] font-medium rounded-lg px-5 py-2.5">Pindahkan ke Non-Aktif</button>
+      </div>
+    </div>
+  </div>`;
+}
+function bindResignModalEvents(){
+  document.getElementById('resignClose').onclick = closeResignModal;
+  document.getElementById('resignCancel').onclick = closeResignModal;
+  document.getElementById('resignBackdrop').addEventListener('click', (e) => { if (e.target.id === 'resignBackdrop') closeResignModal(); });
+  document.getElementById('resignConfirm').onclick = async () => {
+    const dateVal = document.getElementById('resignDate').value;
+    const reason = document.getElementById('resignReason').value;
+    const replacement = document.getElementById('resignReplacement').value.trim();
+    if (!dateVal) { showToast('Tanggal Resign wajib diisi', 'warn'); return; }
+    try {
+      await setEmployeeResign(STATE.resignModal.nip, dateVal, reason, replacement);
+      STATE.resignModal.open = false;
+      showToast('Personil dipindahkan ke Database Non-Aktif', 'success');
+      render();
+    } catch (err) {
+      showToast(err.message || 'Gagal memproses resign personil', 'warn');
+    }
+  };
+}
+async function setEmployeeResign(nip, dateVal, reason, replacement){
+  const employeeId = STATE.employeeIdByNip[nip];
+  if (!employeeId) { showToast('Personil tidak ditemukan di database.', 'warn'); return; }
+  await resignEmployeeOnServer(employeeId, {
+    tanggal_resign: dateVal,
+    alasan_resign: reason,
+    mpp_pengganti: replacement || 'Belum Ditentukan',
+  });
+  await loadActiveProjectData();
+}
+
+/* ---------- Wizard control ---------- */
+function resetWizard(){
+  STATE.wizard = { open:true, step:1, name:'', client:'', period:'3 Bulan', periodCustom:'', mode:'new',
+    flags:{ report:false, bpjs:false, pettyCash:false, insentif:false },
+    allocRows:[], allocFileName:'', aktifFile:{ name:'', rows:[] }, nonaktifFile:{ name:'', rows:[] } };
+}
+function closeWizard(){ STATE.wizard.open = false; renderOverlay(); }
+
+async function wizardSubmit(){
+  const w = STATE.wizard;
+  const name = w.name.trim();
+  if (!name) { showToast('Nama proyek wajib diisi', 'warn'); STATE.wizard.step = 1; renderOverlay(); return; }
+  if (STATE.allProjects.includes(name)) { showToast('Nama proyek sudah terdaftar', 'warn'); STATE.wizard.step = 1; renderOverlay(); return; }
+
+  const firstArea = w.allocRows[0]?.area;
+  const projectPayload = {
+    name,
+    client: w.client.trim() || '-',
+    regional: AREA_REGIONAL[firstArea] || '-',
+    contract_period: w.period === 'event' ? (w.periodCustom || 'Event-Based') : w.period,
+    mode: w.mode,
+    created_label: w.mode === 'new' ? 'Project Baru' : 'Migrasi On-Going',
+  };
+
+  let createdProject;
+  try {
+    const result = await createProjectOnServer(projectPayload);
+    createdProject = result.project;
+  } catch (err) {
+    showToast(err.message || 'Gagal membuat proyek baru', 'warn');
+    return;
+  }
+
+  STATE.allProjects.push(name);
+  STATE.projectNameToId[name] = createdProject.id;
+  STATE.projectMeta[name] = {
+    client: w.client.trim() || '-',
+    regional: AREA_REGIONAL[firstArea] || '-',
+    contractPeriod: w.period === 'event' ? (w.periodCustom || 'Event-Based') : w.period,
+    mode: w.mode,
+    createdAt: w.mode === 'new' ? 'Project Baru' : 'Migrasi On-Going',
+  };
+  STATE.featureFlags[name] = { ...w.flags };
+  if (w.flags.report || w.flags.bpjs || w.flags.pettyCash || w.flags.insentif) {
+    try {
+      await updateProjectOnServer(createdProject.id, {
+        report_enabled: w.flags.report, bpjs_enabled: w.flags.bpjs,
+        petty_cash_enabled: w.flags.pettyCash, insentif_enabled: w.flags.insentif,
+      });
+    } catch (err) { console.error('Gagal menyimpan menu tambahan saat submit wizard', err); }
+  }
+
+  // Now that the project exists in the DB, push allocation rows directly via the fulfillment API.
+  for (const r of w.allocRows) {
+    try {
+      await addFulfillmentOnServer(createdProject.id, {
+        area: r.area, jabatan: r.jabatan, plan_count: Number(r.plan) || 0,
+        regional: AREA_REGIONAL[r.area] || '-', pic: pick(PIC_POOL), grsm: buildGRSM(name, r.area, r.jabatan),
+      });
+    } catch (err) { console.error('Gagal menyimpan baris alokasi', r, err); }
+  }
+
+  // And upload the aktif/nonaktif Excel files (now that the project can be resolved server-side).
+  if (w.mode === 'ongoing') {
+    if (w.aktifFile.file) {
+      try {
+        await uploadTemplateFile(w.aktifFile.file);
+      } catch (err) { showToast(err.message || 'Gagal mengunggah Database Aktif ke server.', 'warn'); }
+    }
+    if (w.nonaktifFile.file) {
+      try {
+        await uploadTemplateFile(w.nonaktifFile.file);
+      } catch (err) { showToast(err.message || 'Gagal mengunggah Database Non-Aktif ke server.', 'warn'); }
+    }
+  }
+
+  STATE.activeProject = name;
+  STATE.wizard.open = false;
+  STATE.currentView = 'sa-projects';
+  await loadActiveProjectData();
+  showToast(`Proyek "${name}" berhasil didaftarkan`, 'success');
+  render();
+}
+
+function bindWizardEvents(){
+  const w = STATE.wizard;
+  document.getElementById('wizClose').onclick = closeWizard;
+  document.getElementById('wizardBackdrop').addEventListener('click', (e) => { if (e.target.id === 'wizardBackdrop') closeWizard(); });
+
+  const backBtn = document.getElementById('wizBack');
+  if (backBtn) backBtn.onclick = () => { w.step = Math.max(1, w.step-1); renderOverlay(); };
+  const nextBtn = document.getElementById('wizNext');
+  if (nextBtn) nextBtn.onclick = () => {
+    if (w.step === 1) {
+      w.name = document.getElementById('wizName').value;
+      w.client = document.getElementById('wizClient').value;
+      w.period = document.getElementById('wizPeriod').value;
+      w.periodCustom = document.getElementById('wizPeriodCustom').value;
+      if (!w.name.trim()) { showToast('Nama Project wajib diisi', 'warn'); return; }
+    }
+    w.step = Math.min(3, w.step+1);
+    renderOverlay();
+  };
+  const submitBtn = document.getElementById('wizSubmit');
+  if (submitBtn) submitBtn.onclick = wizardSubmit;
+
+  if (w.step === 1) {
+    document.getElementById('wizPeriod').addEventListener('change', (e) => {
+      document.getElementById('wizPeriodCustom').classList.toggle('hidden', e.target.value !== 'event');
+    });
+    document.querySelectorAll('[data-wizflag]').forEach(el => el.addEventListener('click', () => {
+      w.name = document.getElementById('wizName').value; w.client = document.getElementById('wizClient').value;
+      w.flags[el.dataset.wizflag] = !w.flags[el.dataset.wizflag]; renderOverlay();
+    }));
+  }
+
+  if (w.step === 2) {
+    document.querySelectorAll('[data-wizmode]').forEach(el => el.addEventListener('click', () => { w.mode = el.dataset.wizmode; renderOverlay(); }));
+
+    const dlAlloc = document.getElementById('wizDownloadAlloc');
+    if (dlAlloc) dlAlloc.onclick = () => downloadTemplate(ALLOC_TEMPLATE_HEADERS, 'Template_Alokasi_Manpower.xlsx');
+    const dlAktif = document.getElementById('wizDownloadAktif');
+    if (dlAktif) dlAktif.onclick = () => downloadTemplate(COLS_AKTIF, 'Template_Database_Aktif.xlsx');
+    const dlNonaktif = document.getElementById('wizDownloadNonaktif');
+    if (dlNonaktif) dlNonaktif.onclick = () => downloadTemplate(COLS_NONAKTIF, 'Template_Database_NonAktif.xlsx');
+
+    const addRowBtn = document.getElementById('wizAddRow');
+    if (addRowBtn) addRowBtn.onclick = () => {
+      const area = document.getElementById('wizRowArea').value.trim();
+      const jabatan = document.getElementById('wizRowJabatan').value.trim();
+      const plan = parseInt(document.getElementById('wizRowPlan').value, 10);
+      if (!area || !jabatan || !plan) { showToast('Lengkapi Area, Jabatan, dan Plan', 'warn'); return; }
+      w.allocRows.push({ area, jabatan, plan });
+      renderOverlay();
+    };
+    document.querySelectorAll('[data-wizdelrow]').forEach(el => el.addEventListener('click', () => {
+      w.allocRows.splice(parseInt(el.dataset.wizdelrow,10), 1); renderOverlay();
+    }));
+
+    const uploadAlloc = document.getElementById('wizUploadAlloc');
+    if (uploadAlloc) uploadAlloc.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const rawRows = await parseWorkbookFile(file);
+        const mapped = rawRows.map(r => ({
+          area: String(getCI(r,'AREA') ?? '').trim(),
+          jabatan: String(getCI(r,'JABATAN') ?? '').trim(),
+          plan: Number(getCI(r,'TARGET_PLAN') ?? getCI(r,'PLAN') ?? 0),
+        })).filter(r => r.area && r.jabatan);
+        w.allocRows = w.allocRows.concat(mapped);
+        w.allocFileName = file.name;
+        showToast(`${mapped.length} baris alokasi terbaca dari "${file.name}" — akan disimpan saat proyek disubmit`, 'success');
+      } catch (err) { showToast(err.message || 'Gagal membaca file. Pastikan format .xlsx sesuai template.', 'warn'); }
+      renderOverlay();
+    });
+    const uploadAktif = document.getElementById('wizUploadAktif');
+    if (uploadAktif) uploadAktif.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const rows = await parseWorkbookFile(file);
+        w.aktifFile = { name: file.name, file, rows };
+        showToast(`${rows.length} baris Database Aktif terbaca — akan disimpan saat proyek disubmit`, 'success');
+      } catch (err) { showToast(err.message || 'Gagal membaca file Database Aktif.', 'warn'); }
+      renderOverlay();
+    });
+    const uploadNonaktif = document.getElementById('wizUploadNonaktif');
+    if (uploadNonaktif) uploadNonaktif.addEventListener('change', async (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const rows = await parseWorkbookFile(file);
+        w.nonaktifFile = { name: file.name, file, rows };
+        showToast(`${rows.length} baris Database Non-Aktif terbaca — akan disimpan saat proyek disubmit`, 'success');
+      } catch (err) { showToast(err.message || 'Gagal membaca file Database Non-Aktif.', 'warn'); }
+      renderOverlay();
+    });
+  }
+}
+
+/* ---------- Project alloc / edit-CRUD modal control ---------- */
+function openProjAllocModal(project){ STATE.projAllocModal = { open:true, project }; renderOverlay(); }
+function closeProjAllocModal(){ STATE.projAllocModal.open = false; renderOverlay(); }
+function bindAllocModalEvents(){
+  const project = STATE.projAllocModal.project;
+  const projectId = STATE.projectNameToId[project];
+  document.getElementById('allocModalClose').onclick = closeProjAllocModal;
+  document.getElementById('allocModalDone').onclick = closeProjAllocModal;
+  document.getElementById('allocModalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'allocModalBackdrop') closeProjAllocModal(); });
+
+  document.getElementById('pmClient').addEventListener('change', async (e) => {
+    STATE.projectMeta[project].client = e.target.value;
+    try { await updateProjectOnServer(projectId, { client: e.target.value }); showToast('Nama klien disimpan.', 'success'); }
+    catch (err) { showToast(err.message || 'Gagal menyimpan nama klien.', 'warn'); }
+  });
+  document.getElementById('pmPeriod').addEventListener('change', async (e) => {
+    STATE.projectMeta[project].contractPeriod = e.target.value;
+    try { await updateProjectOnServer(projectId, { contract_period: e.target.value }); showToast('Contract periode disimpan.', 'success'); }
+    catch (err) { showToast(err.message || 'Gagal menyimpan contract periode.', 'warn'); }
+  });
+  document.querySelectorAll('[data-pmflag]').forEach(el => el.addEventListener('click', async () => {
+    const key = el.dataset.pmflag;
+    STATE.featureFlags[project][key] = !STATE.featureFlags[project][key];
+    renderOverlay();
+    const flagFieldMap = { report:'report_enabled', bpjs:'bpjs_enabled', pettyCash:'petty_cash_enabled', insentif:'insentif_enabled' };
+    try { await updateProjectOnServer(projectId, { [flagFieldMap[key]]: STATE.featureFlags[project][key] }); }
+    catch (err) { showToast(err.message || 'Gagal menyimpan menu tambahan.', 'warn'); }
+  }));
+
+  document.getElementById('pmAddRow').onclick = async () => {
+    const area = document.getElementById('pmRowArea').value.trim();
+    const jabatan = document.getElementById('pmRowJabatan').value.trim();
+    const plan = parseInt(document.getElementById('pmRowPlan').value, 10);
+    if (!area || !jabatan || !plan) { showToast('Lengkapi Area, Jabatan, dan Plan', 'warn'); return; }
+    try {
+      await addFulfillmentOnServer(projectId, {
+        area, jabatan, plan_count: plan, regional: AREA_REGIONAL[area] || '-', pic: pick(PIC_POOL), grsm: buildGRSM(project, area, jabatan),
+      });
+      await loadActiveProjectData();
+      showToast('Baris MPP ditambahkan dan tersimpan ke database', 'success');
+      renderOverlay();
+    } catch (err) {
+      showToast(err.message || 'Gagal menambahkan baris MPP.', 'warn');
+    }
+  };
+  document.querySelectorAll('[data-pmplan]').forEach(el => el.addEventListener('change', async (e) => {
+    const fulfillmentId = el.dataset.pmplan;
+    const plan = parseInt(e.target.value, 10) || 0;
+    try {
+      await updateFulfillmentOnServer(fulfillmentId, { plan_count: plan });
+      await loadActiveProjectData();
+      showToast('Plan diperbarui.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui plan.', 'warn');
+    }
+  }));
+  document.querySelectorAll('[data-pmdel]').forEach(el => el.addEventListener('click', async () => {
+    const fulfillmentId = el.dataset.pmdel;
+    try {
+      await deleteFulfillmentOnServer(fulfillmentId);
+      await loadActiveProjectData();
+      showToast('Baris MPP dihapus.', 'success');
+      renderOverlay();
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus baris MPP.', 'warn');
+    }
+  }));
+}
+
+/* =========================================================================
+   EVENT BINDING (re-bound after every content render)
+   ========================================================================= */
+let _outsideCloseHandler = null;
+function bindCurrentViewEvents(){
+  // ---- Database module ----
+  const dbSearch = document.getElementById('dbSearch');
+  if (dbSearch) {
+    dbSearch.addEventListener('input', (e) => { STATE.dbFilters.q = e.target.value; renderContent(); refocus('dbSearch'); });
+    ['dbPic','dbArea','dbTl'].forEach(id => {
+      const el = document.getElementById(id); if (!el) return;
+      el.addEventListener('change', (e) => {
+        if (id==='dbPic') STATE.dbFilters.pic = e.target.value;
+        if (id==='dbArea') STATE.dbFilters.area = e.target.value;
+        if (id==='dbTl') STATE.dbFilters.tl = e.target.value;
+        renderContent();
+      });
+    });
+  }
+  document.querySelectorAll('[data-dbtab]').forEach(el => el.addEventListener('click', () => {
+    STATE.dbTab = el.dataset.dbtab; STATE.dbFilters = { q:'', pic:'all', area:'all', tl:'all' }; renderContent();
+  }));
+  document.querySelectorAll('[data-detail]').forEach(el => el.addEventListener('click', () => {
+    const [nip, tab] = el.dataset.detail.split('|'); openDetailModal(nip, tab);
+  }));
+  document.querySelectorAll('[data-resign]').forEach(el => el.addEventListener('click', () => openResignModal(el.dataset.resign)));
+
+  // ---- Chart period filter (SA Overview / Admin Personal / Admin Project) ----
+  const chartPeriodMode = document.getElementById('chartPeriodMode');
+  if (chartPeriodMode) {
+    chartPeriodMode.addEventListener('change', (e) => {
+      STATE.chartPeriod.mode = e.target.value;
+      if (e.target.value === 'custom' && !STATE.chartPeriod.from) {
+        // begitu pertama kali pindah ke "Custom", isi default range 6 bulan terakhir
+        // biar user tidak mulai dari kolom kosong.
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+        STATE.chartPeriod.from = monthInputValue(start);
+        STATE.chartPeriod.to = monthInputValue(now);
+      }
+      renderContent();
+    });
+  }
+  const chartPeriodFrom = document.getElementById('chartPeriodFrom');
+  if (chartPeriodFrom) chartPeriodFrom.addEventListener('change', (e) => { STATE.chartPeriod.from = e.target.value; renderContent(); });
+  const chartPeriodTo = document.getElementById('chartPeriodTo');
+  if (chartPeriodTo) chartPeriodTo.addEventListener('change', (e) => { STATE.chartPeriod.to = e.target.value; renderContent(); });
+
+  // ---- Fulfillment module ----
+  const hideFull = document.getElementById('hideFullToggle');
+  if (hideFull) hideFull.addEventListener('change', (e) => { STATE.fulfillHideFull = e.target.checked; renderContent(); });
+
+  // ---- PKWT module ----
+  const pkwtSearch = document.getElementById('pkwtSearch');
+  if (pkwtSearch) {
+    pkwtSearch.addEventListener('input', (e) => { STATE.pkwtFilters.q = e.target.value; renderContent(); refocus('pkwtSearch'); });
+    ['pkwtPeriode','pkwtPic','pkwtArea','pkwtStatus'].forEach(id => {
+      const el = document.getElementById(id); if (!el) return;
+      el.addEventListener('change', (e) => {
+        if (id==='pkwtPeriode') STATE.pkwtFilters.periode = e.target.value;
+        if (id==='pkwtPic') STATE.pkwtFilters.pic = e.target.value;
+        if (id==='pkwtArea') STATE.pkwtFilters.area = e.target.value;
+        if (id==='pkwtStatus') STATE.pkwtFilters.status = e.target.value;
+        renderContent();
+      });
+    });
+  }
+  document.querySelectorAll('[data-pkwt-toggle]').forEach(el => el.addEventListener('click', async () => {
+    const row = STATE.pkwt.find(r => r.nip === el.dataset.pkwtToggle);
+    if (!row) return;
+    const target = !row.sudah;
+    row.sudah = target; renderContent(); // optimistic UI update
+    try {
+      await togglePkwtReturnOnServer(row.employeeId, row.periode, target);
+    } catch (err) {
+      row.sudah = !target; renderContent();
+      showToast(err.message || 'Gagal memperbarui status PKWT.', 'warn');
+    }
+  }));
+  const selectAll = document.getElementById('pkwtSelectAll');
+  if (selectAll) selectAll.addEventListener('click', async () => {
+    const rows = filteredPkwtRows(); const target = !rows.every(r => r.sudah);
+    rows.forEach(r => r.sudah = target); renderContent();
+    try {
+      await Promise.all(rows.map(r => togglePkwtReturnOnServer(r.employeeId, r.periode, target)));
+      showToast(target ? 'Seluruh baris ditandai sudah mengembalikan' : 'Tanda pengembalian dibatalkan untuk baris ini', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui sebagian status PKWT.', 'warn');
+    }
+  });
+
+  // ---- Closing module ----
+  const closingSel = document.getElementById('closingPeriodSel');
+  if (closingSel) closingSel.addEventListener('change', (e) => { STATE.closingPeriod = e.target.value; renderContent(); });
+  document.querySelectorAll('[data-closing-toggle]').forEach(el => el.addEventListener('click', async () => {
+    const lockKey = el.dataset.closingToggle;
+    const key = `${STATE.activeProject}|${STATE.closingPeriod}|${lockKey}`;
+    const target = !STATE.closingLocks[key];
+    STATE.closingLocks[key] = target; renderContent();
+    try {
+      const projectId = STATE.projectNameToId[STATE.activeProject];
+      await toggleClosingLockOnServer(projectId, STATE.closingPeriod, lockKey, target);
+      showToast(target ? 'Periode ditutup & absensi terkunci' : 'Periode dibuka kembali', target ? 'success':'warn');
+    } catch (err) {
+      STATE.closingLocks[key] = !target; renderContent();
+      showToast(err.message || 'Gagal memperbarui status closing.', 'warn');
+    }
+  }));
+
+  // ---- Super Admin / Admin: Global Overview drilldown ----
+  document.querySelectorAll('[data-project-drill]').forEach(el => el.addEventListener('click', () => {
+    renderProjectDrillModal(el.dataset.projectDrill);
+  }));
+
+  // ---- Super Admin: List Projects ----
+  const openWizardBtn = document.getElementById('openWizardBtn');
+  if (openWizardBtn) openWizardBtn.onclick = () => { resetWizard(); renderOverlay(); };
+  document.querySelectorAll('[data-manage-project]').forEach(el => el.addEventListener('click', () => {
+    openProjAllocModal(el.dataset.manageProject);
+  }));
+  document.querySelectorAll('[data-delete-project]').forEach(el => el.addEventListener('click', async () => {
+    const projectName = el.dataset.deleteProject;
+    if (!projectName) return;
+    if (!confirm(`Hapus proyek "${projectName}"? Semua data terkait akan dihapus.`)) return;
+    try {
+      const projectId = STATE.projectNameToId[projectName];
+      if (projectId) {
+        await deleteProjectOnServer(projectId);
+      }
+      STATE.allProjects = STATE.allProjects.filter(p => p !== projectName);
+      STATE.projects = STATE.projects.filter(p => p !== projectName);
+      delete STATE.projectMeta[projectName];
+      delete STATE.featureFlags[projectName];
+      delete STATE.projectNameToId[projectName];
+      STATE.db.aktif = STATE.db.aktif.filter(e => e.PROJECT !== projectName);
+      STATE.db.nonaktif = STATE.db.nonaktif.filter(e => e.PROJECT !== projectName);
+      STATE.fulfillment = STATE.fulfillment.filter(r => r.project !== projectName);
+      if (STATE.activeProject === projectName) STATE.activeProject = STATE.allProjects[0] || STATE.projects[0] || '';
+      showToast(`Proyek "${projectName}" berhasil dihapus.`, 'success');
+      render();
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus proyek.', 'warn');
+    }
+  }));
+
+  // ---- Super Admin: Users ----
+  const userProjBtn = document.getElementById('userProjDropdownBtn');
+  if (userProjBtn) {
+    const panel = document.getElementById('userProjDropdownPanel');
+    userProjBtn.addEventListener('click', (e) => { e.stopPropagation(); panel.classList.toggle('hidden'); });
+    panel.querySelectorAll('[data-userproj]').forEach(cb => cb.addEventListener('change', (e) => {
+      const p = e.target.dataset.userproj;
+      if (e.target.checked) { if (!STATE.userFormProjects.includes(p)) STATE.userFormProjects.push(p); }
+      else { STATE.userFormProjects = STATE.userFormProjects.filter(x => x !== p); }
+      userProjBtn.querySelector('span').textContent = STATE.userFormProjects.length ? STATE.userFormProjects.length + ' proyek dipilih' : 'Pilih proyek...';
+      const badgeRow = document.getElementById('userProjBadges');
+      if (badgeRow) badgeRow.innerHTML = STATE.userFormProjects.map(pp => badge(pp,'blue')).join('');
+    }));
+    if (_outsideCloseHandler) document.removeEventListener('click', _outsideCloseHandler);
+    _outsideCloseHandler = (ev) => { if (!panel.contains(ev.target) && ev.target !== userProjBtn) panel.classList.add('hidden'); };
+    document.addEventListener('click', _outsideCloseHandler);
+  }
+
+  const formUser = document.getElementById('formUser');
+  if (formUser) formUser.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(formUser);
+    const name = fd.get('name').trim();
+    const username = fd.get('username').trim();
+    const password = fd.get('password').trim();
+    const email = fd.get('email').trim();
+    const projects = [...STATE.userFormProjects];
+    const isEdit = Boolean(STATE.editingUserId);
+    if (!name || !username || !email) return;
+    if (!isEdit && !password) return;
+    const dupUsername = STATE.users.find(u => u.username === username && u.id !== STATE.editingUserId);
+    if (dupUsername) { showToast('Username sudah digunakan akun lain', 'warn'); return; }
+
+    try {
+      const payload = { name, username, email, projects };
+      if (password) payload.password = password;
+      if (STATE.editingUserId) {
+        await saveUserToServer(payload, STATE.editingUserId);
+        showToast(`Akun "${name}" berhasil diperbarui — proyek yang tampil di akun ini sudah disesuaikan`, 'success');
+      } else {
+        await saveUserToServer(payload);
+        showToast(`Akun "${name}" dibuat dan langsung bisa login dengan ${projects.length} proyek`, 'success');
+      }
+      STATE.editingUserId = null;
+      STATE.userFormProjects = [];
+      STATE._userFormFor = 'new';
+      formUser.reset();
+      await refreshUsers();
+      renderContent();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan akun admin', 'warn');
+    }
+  });
+  const cancelEditUser = document.getElementById('cancelEditUser');
+  if (cancelEditUser) cancelEditUser.onclick = () => { STATE.editingUserId = null; STATE.userFormProjects = []; STATE._userFormFor = 'new'; renderContent(); };
+  document.querySelectorAll('[data-edit-user]').forEach(el => el.addEventListener('click', () => {
+    STATE.editingUserId = parseInt(el.dataset.editUser, 10); renderContent();
+  }));
+  document.querySelectorAll('[data-del-user]').forEach(el => el.addEventListener('click', async () => {
+    const id = parseInt(el.dataset.delUser, 10);
+    try {
+      await deleteUserFromServer(id);
+      if (STATE.editingUserId === id) { STATE.editingUserId = null; STATE.userFormProjects = []; STATE._userFormFor = 'new'; }
+      await refreshUsers();
+      renderContent();
+      showToast('Akun berhasil dihapus dari database.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal menghapus akun', 'warn');
+    }
+  }));
+
+  // ---- Charts ----
+  renderCharts();
+}
+
+function renderProjectDrillModal(project){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal-panel fade-in">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-ink-200">
+          <p class="font-display font-semibold text-[14px] text-ink-900">Rincian Vacant per Area · ${escapeHtml(project)}</p>
+          <button id="modalClose" class="text-ink-400 hover:text-ink-900 text-xl leading-none px-2">&times;</button>
+        </div>
+        <div class="overflow-y-auto px-5 py-4">${viewProjectDrilldown(project)}</div>
+      </div>
+    </div>`;
+  document.getElementById('modalClose').onclick = () => { root.innerHTML = ''; };
+  document.getElementById('modalBackdrop').addEventListener('click', (e) => { if (e.target.id === 'modalBackdrop') root.innerHTML = ''; });
+}
+
+function refocus(id){ const el = document.getElementById(id); if (el) { el.focus(); const v = el.value; el.value=''; el.value=v; } }
+
+/* ---------- Charts (Global / Personal / Project overview) ---------- */
+function renderCharts(){
+  const holder = document.getElementById('chartDataHolder');
+  if (!holder) return;
+
+  const trendCanvas = document.getElementById('chartTrend');
+  if (trendCanvas) {
+    const trend = JSON.parse(holder.dataset.trendData);
+    if (window.__chartTrend) window.__chartTrend.destroy();
+    window.__chartTrend = new Chart(trendCanvas, {
+      type: 'line',
+      data: { labels: trend.labels, datasets: [
+        { label:'Rekrutmen Baru', data: trend.recruit, borderColor:'#0E9F6E', backgroundColor:'rgba(14,159,110,0.08)', tension:.35, fill:true },
+        { label:'Resign', data: trend.resign, borderColor:'#E0445B', backgroundColor:'rgba(224,68,91,0.08)', tension:.35, fill:true },
+      ]},
+      options: { responsive:true, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{ size:11 } } } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'#F0F1F3' }, beginAtZero:true, ticks:{ precision:0 } } } }
+    });
+  }
+
+  const turnoverCanvas = document.getElementById('chartTurnover');
+  if (turnoverCanvas) {
+    const turnover = JSON.parse(holder.dataset.turnoverData);
+    if (window.__chartTurnover) window.__chartTurnover.destroy();
+    window.__chartTurnover = new Chart(turnoverCanvas, {
+      type: 'bar',
+      data: { labels: turnover.labels, datasets: [{ label:'Turnover Rate (%)', data: turnover.data, backgroundColor:'#2F5DE0', borderRadius:4 }] },
+      options: { responsive:true, plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'#F0F1F3' }, beginAtZero:true, ticks:{ callback:v=>v+'%' } } } }
+    });
+  }
+
+  const areaCanvas = document.getElementById('chartAreaPlanActual');
+  if (areaCanvas) {
+    const areaData = JSON.parse(holder.dataset.areaData || '[]');
+    if (window.__chartArea) window.__chartArea.destroy();
+    window.__chartArea = new Chart(areaCanvas, {
+      type: 'bar',
+      data: { labels: areaData.map(d=>d.area), datasets: [
+        { label:'Plan', data: areaData.map(d=>d.plan), backgroundColor:'#2F5DE0', borderRadius:4 },
+        { label:'Actual', data: areaData.map(d=>d.actual), backgroundColor:'#0E9F6E', borderRadius:4 },
+      ]},
+      options: { responsive:true, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:10, font:{ size:11 } } } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'#F0F1F3' }, beginAtZero:true, ticks:{ precision:0 } } } }
+    });
+  }
+}
+
+/* ---------- BOOT ---------- */
+initApp();
+</script>
+</body>
+</html>

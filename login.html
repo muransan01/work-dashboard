@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Masuk · Work Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ink: { 950:'#0E1116', 900:'#14171C', 800:'#1C2128', 600:'#3A4150', 400:'#6B7280', 200:'#E4E7EC', 100:'#F0F1F3', 50:'#F7F8FA' },
+          accent: { blue:'#2F5DE0', emerald:'#0E9F6E', rose:'#E0445B', gray:'#8A93A3' }
+        },
+        fontFamily: {
+          display: ['Lexend','sans-serif'],
+          sans: ['Inter','sans-serif'],
+          mono: ['IBM Plex Mono','monospace']
+        }
+      }
+    }
+  }
+</script>
+<style>
+  body{ font-family:'Inter',sans-serif; }
+  .font-display{ font-family:'Lexend',sans-serif; }
+  .font-mono{ font-family:'IBM Plex Mono',monospace; }
+
+  .grid-veil{
+    background-image:
+      linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .scanline{
+    position:absolute; left:0; right:0; height:120px;
+    background: linear-gradient(180deg, transparent, rgba(255,255,255,0.05), transparent);
+    animation: scan 7s linear infinite;
+  }
+  @keyframes scan{ 0%{ transform:translateY(-140px);} 100%{ transform:translateY(640px);} }
+  @media (prefers-reduced-motion: reduce){ .scanline{ animation:none; display:none; } }
+
+  input:focus{ outline:none; border-color:#14171C; }
+  .input-field{ border:1px solid #E4E7EC; border-radius:.6rem; padding:.65rem .85rem; font-size:.85rem; background:#fff; width:100%; transition:border-color .12s ease; }
+  .err-shake{ animation: shake .35s ease; }
+  @keyframes shake{ 0%,100%{ transform:translateX(0);} 25%{ transform:translateX(-5px);} 75%{ transform:translateX(5px);} }
+
+  .demo-row{ display:flex; align-items:center; justify-content:space-between; padding:.45rem .6rem; border-radius:.5rem; font-size:11.5px; cursor:pointer; transition:background-color .12s ease; }
+  .demo-row:hover{ background:#F0F1F3; }
+</style>
+</head>
+<body class="h-screen w-screen overflow-hidden bg-ink-50 text-ink-900">
+  <div class="h-full w-full flex">
+
+    <!-- BRAND PANEL -->
+    <div class="hidden lg:flex lg:w-[44%] relative bg-ink-900 text-ink-50 flex-col justify-between overflow-hidden">
+      <div class="absolute inset-0 grid-veil pointer-events-none"></div>
+      <div class="scanline"></div>
+
+      <div class="relative z-10 px-12 pt-12">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-md bg-accent-blue flex items-center justify-center font-display font-bold text-sm">WD</div>
+          <div class="leading-tight">
+            <p class="font-display font-semibold text-sm">Work Dashboard</p>
+            <p class="text-[11px] text-ink-400 -mt-0.5">Manpower Management</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 px-12">
+        <p class="text-[11px] uppercase tracking-[0.2em] text-ink-400 mb-3">Central Control & Operational View</p>
+        <h1 class="font-display text-4xl font-semibold leading-[1.15] max-w-md">
+          Satu kendali,<br/>seluruh proyek manpower.
+        </h1>
+        <p class="text-ink-400 text-sm mt-4 max-w-sm leading-relaxed">
+          Pantau database, fulfillment, dan kontrak PKWT lintas proyek dari satu ruang kerja — dengan akses yang dibatasi sesuai proyek yang ditugaskan ke akun Anda.
+        </p>
+
+        <div class="mt-10 grid grid-cols-3 gap-3 max-w-sm">
+          <div class="border border-white/10 rounded-lg p-3">
+            <p class="font-mono text-lg font-semibold">04</p>
+            <p class="text-[11px] text-ink-400 mt-0.5">Proyek Aktif</p>
+          </div>
+          <div class="border border-white/10 rounded-lg p-3">
+            <p class="font-mono text-lg font-semibold">46</p>
+            <p class="text-[11px] text-ink-400 mt-0.5">Kolom Master</p>
+          </div>
+          <div class="border border-white/10 rounded-lg p-3">
+            <p class="font-mono text-lg font-semibold">2</p>
+            <p class="text-[11px] text-ink-400 mt-0.5">Level Akses</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative z-10 px-12 pb-10 flex items-center justify-between text-[11px] text-ink-400">
+        <span>PT Bistem Jaya Mandiri</span>
+        <span id="clock" class="font-mono"></span>
+      </div>
+    </div>
+
+    <!-- LOGIN PANEL -->
+    <div class="flex-1 flex items-center justify-center px-6 overflow-y-auto py-10">
+      <div class="w-full max-w-[400px]">
+
+        <div class="lg:hidden flex items-center gap-3 mb-8">
+          <div class="w-9 h-9 rounded-md bg-ink-900 flex items-center justify-center font-display font-bold text-sm text-white">WD</div>
+          <div class="leading-tight">
+            <p class="font-display font-semibold text-sm">Work Dashboard</p>
+            <p class="text-[11px] text-ink-400 -mt-0.5">Manpower Management</p>
+          </div>
+        </div>
+
+        <p class="text-[11px] uppercase tracking-[0.2em] text-ink-400 font-medium mb-1">Gerbang Akses</p>
+        <h2 class="font-display text-2xl font-semibold text-ink-900">Masuk ke akun Anda</h2>
+        <p class="text-sm text-ink-400 mt-1.5">Akses dan daftar proyek yang tampil akan otomatis menyesuaikan dengan akun yang Anda gunakan.</p>
+
+        <form id="loginForm" class="mt-7 space-y-3.5">
+          <div>
+            <label class="text-xs font-medium text-ink-600 mb-1.5 block">Username</label>
+            <input id="username" type="text" autocomplete="username" placeholder="cth. aranda" class="input-field" />
+          </div>
+          <div>
+            <label class="text-xs font-medium text-ink-600 mb-1.5 block">Password</label>
+            <div class="relative">
+              <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" class="input-field pr-10" />
+              <button type="button" id="togglePassword" class="absolute right-0 top-0 h-full w-10 flex items-center justify-center text-ink-400 hover:text-ink-900">
+                <svg id="eyeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <p id="loginError" class="hidden text-[12px] text-accent-rose bg-[#FCE9EC] border border-accent-rose/20 rounded-lg px-3 py-2"></p>
+
+          <button id="submitBtn" type="submit"
+            class="w-full bg-ink-900 hover:bg-ink-800 text-white font-medium text-sm rounded-lg py-3 transition-colors">
+            Masuk ke Dashboard
+          </button>
+
+          <p class="text-[11px] text-ink-400 text-center mt-2">Login diverifikasi langsung ke database MySQL. Status sesi disimpan aman di server (cookie session).</p>
+        </form>
+
+        <div class="mt-6 border border-ink-200 rounded-xl p-3.5 bg-white">
+          <p class="text-[11px] font-semibold text-ink-600 uppercase tracking-wide mb-2">Akun Terdaftar di Database</p>
+          <div id="demoList" class="space-y-0.5"></div>
+          <p class="text-[10.5px] text-ink-400 mt-2 leading-relaxed">Klik salah satu akun untuk mengisi Username — password tetap harus diketik sendiri. Akun Admin baru yang dibuat Super Admin melalui menu "Akun & Penugasan" juga akan muncul di sini.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // live Jakarta clock — small ambient detail on the brand panel
+  function tick(){
+    const el = document.getElementById('clock');
+    if(!el) return;
+    const now = new Date();
+    el.textContent = now.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', second:'2-digit' }) + ' WIB';
+  }
+  tick(); setInterval(tick, 1000);
+
+  /* ===== [auth.js] Daftar akun (hint username saja, TANPA password) -----
+     Diambil dari database lewat /api/auth/accounts-hint — endpoint publik yang
+     sengaja TIDAK menyertakan password, supaya halaman login tidak membocorkan
+     kredensial siapa pun. Klik salah satu baris hanya akan mengisi field
+     Username; password tetap wajib diketik sendiri. */
+  const demoList = document.getElementById('demoList');
+  async function loadAccountsHint(){
+    try {
+      const res = await fetch('/api/auth/accounts-hint');
+      if (!res.ok) throw new Error('Gagal memuat daftar akun');
+      const data = await res.json();
+      const accounts = data.accounts || [];
+      if (!accounts.length) { demoList.innerHTML = `<p class="text-[11.5px] text-ink-400 px-2 py-1.5">Belum ada akun terdaftar.</p>`; return; }
+      demoList.innerHTML = accounts.map(a => `
+        <div class="demo-row" data-u="${a.username}">
+          <span class="text-ink-700">${a.name} · ${a.role === 'superadmin' ? 'Super Admin' : 'Admin'}</span>
+          <span class="font-mono text-ink-400">${a.username}</span>
+        </div>`).join('');
+      demoList.querySelectorAll('.demo-row').forEach(row => row.addEventListener('click', () => {
+        document.getElementById('username').value = row.dataset.u;
+        document.getElementById('password').focus();
+      }));
+    } catch (err) {
+      demoList.innerHTML = `<p class="text-[11.5px] text-ink-400 px-2 py-1.5">Tidak dapat memuat daftar akun (server belum aktif?).</p>`;
+    }
+  }
+  loadAccountsHint();
+
+  /* ===== Show/hide password ===== */
+  const pwInput = document.getElementById('password');
+  const eyeIcon = document.getElementById('eyeIcon');
+  const EYE_OPEN = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  const EYE_OFF = '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.6 21.6 0 0 1 5.06-6.06M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.6 21.6 0 0 1-2.61 3.81M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/>';
+  document.getElementById('togglePassword').addEventListener('click', () => {
+    const show = pwInput.type === 'password';
+    pwInput.type = show ? 'text' : 'password';
+    eyeIcon.innerHTML = show ? EYE_OFF : EYE_OPEN;
+  });
+
+  /* ===== [auth.js] Login — diverifikasi langsung ke database lewat /api/auth/login ===== */
+  const errEl = document.getElementById('loginError');
+  function showError(msg){
+    errEl.textContent = msg;
+    errEl.classList.remove('hidden');
+    errEl.classList.add('err-shake');
+    setTimeout(() => errEl.classList.remove('err-shake'), 350);
+  }
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errEl.classList.add('hidden');
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    if (!username || !password) { showError('Username dan password wajib diisi.'); return; }
+
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Memeriksa...';
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.message || 'Username atau password salah. Coba lagi atau hubungi Super Admin.');
+        return;
+      }
+      sessionStorage.setItem('wd_role', data.role);
+      sessionStorage.setItem('wd_username', data.name);
+      sessionStorage.setItem('wd_projects', JSON.stringify(data.projects));
+      sessionStorage.setItem('wd_userid', String(data.id));
+      window.location.href = 'index.html';
+    } catch (err) {
+      showError('Tidak dapat menghubungi server. Pastikan server backend sedang berjalan.');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Masuk ke Dashboard';
+    }
+  });
+</script>
+</body>
+</html>
